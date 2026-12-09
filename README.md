@@ -96,14 +96,14 @@ Usage: `bash common-install.sh [-h|--help] [-V|--version]`
 
 Installs the libraries as described above under Installation.  When run, it loads `common-display.sh` and `common-privilege.sh` from its own directory, since the installed copies may not exist yet.
 
-Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (`install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `common-install-exits.sh`, shared with `common-deploy.sh`.
+Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (e.g., `install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `common-install-exits.sh`, shared with `common-deploy.sh`.
 
 ## common-deploy.sh
 
 Usage: `bash common-deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets.  It copies the repo's `common-*.sh` files to `~/common-bash-deploy` on each target, runs `common-install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on with the next.
+Deploys common-bash to one or more targets.  This copies the repo's `common-*.sh` files to `~/common-bash-deploy` on each target, runs `common-install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
 
-Requires `ssh` and `scp` on this host, and `sudo` on each target.  Only a clone of this repo is needed on this host: like `common-install.sh`, it loads `common-display.sh` and `common-privilege.sh` from its own directory, the same copies it deploys.
+Requires `ssh` and `scp` on the host where is is run, and `sudo` on each target.  Only a clone of this repo is needed: like `common-install.sh`, it loads `common-display.sh` and `common-privilege.sh` from its own directory, the same copies it deploys.
 
-Exit values: `10` bad option or no target, `11` a file can't be found, loaded or staged, `12` deployment failed on one or more targets, `100` run as root, `101` a required command (`ssh`, `scp`) is missing.
+Exit values are like that of `common-install.sh`.
