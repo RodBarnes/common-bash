@@ -12,7 +12,15 @@ From a clone of this repo:
 bash common-install.sh
 ```
 
-This installs each `common-*.sh` library into `/usr/local/lib`, owned by root, mode 644, with its name unchanged.  Use the install again to deploy after changes.
+This installs each library listed in `COMMON_LIBS` (in `common-install.sh`) into `/usr/local/lib`, owned by root, mode 644, with its name unchanged.  Use the install again to deploy after changes.  A new library is added to `COMMON_LIBS`.
+
+To install on other hosts, from a clone of this repo:
+
+```bash
+bash common-deploy.sh <target> [<target>...]
+```
+
+This copies the files to each target and runs `common-install.sh` there (see common-deploy.sh below).
 
 ## Using the libraries
 
@@ -88,4 +96,14 @@ Usage: `bash common-install.sh [-h|--help] [-V|--version]`
 
 Installs the libraries as described above under Installation.  When run, it loads `common-display.sh` and `common-privilege.sh` from its own directory, since the installed copies may not exist yet.
 
-Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (`install`, `sudo`) is missing to match the common constants.
+Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (`install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `common-install-exits.sh`, shared with `common-deploy.sh`.
+
+## common-deploy.sh
+
+Usage: `bash common-deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
+
+Deploys common-bash to one or more targets.  It copies the repo's `common-*.sh` files to `~/common-bash-deploy` on each target, runs `common-install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on with the next.
+
+Requires `ssh` and `scp` on this host, and `sudo` on each target.  Only a clone of this repo is needed on this host: like `common-install.sh`, it loads `common-display.sh` and `common-privilege.sh` from its own directory, the same copies it deploys.
+
+Exit values: `10` bad option or no target, `11` a file can't be found, loaded or staged, `12` deployment failed on one or more targets, `100` run as root, `101` a required command (`ssh`, `scp`) is missing.
