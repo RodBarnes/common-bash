@@ -1,29 +1,24 @@
 # common-bash
 
-Bash libraries of functions used by programs in more than one repository.  Each library is installed once, into `/usr/local/lib`, and loaded from there by the programs that use it.
+Bash libraries of functions used by other programs .  Each library is installed once, into `/usr/local/lib`, and loaded from there by the programs that use it.
 
-Constants are not shared: a repository that uses these libraries defines its own exit values.  The only constants defined here are the values these libraries' functions return (100-119), so that a caller can tell what failed.
-
-## Requirements
-
-- bash
-- sudo (the installer, and the functions in `common-device.sh`, elevate only the steps that need it)
+The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
 ## Installation
 
-From a clone of this repository, as the user (not with sudo):
+From a clone of this repo:
 
 ```bash
 bash common-install.sh
 ```
 
-It installs each `common-*.sh` library into `/usr/local/lib`, owned by root, mode 644, with its name unchanged.  Run it again after pulling changes.
+This installs each `common-*.sh` library into `/usr/local/lib`, owned by root, mode 644, with its name unchanged.  Use the install again to deploy after changes.
 
 ## Using the libraries
 
-A repository that uses these libraries lists `common-bash` as a requirement in its README.  Its installer checks that the libraries it loads are installed and stops with its own dependency exit value if they are not; it never copies or installs them itself.
+It is recommened that any repo that uses these libraries list `common-bash` as a requirement in its README, and that the repo's installer checks that the libraries it loads are installed and stops with its own dependency exit value if they are not.
 
-Load a library by name, with the directory as a parameter:
+To load a library by name, with the directory as a parameter:
 
 ```bash
 COMMON_LIB="${COMMON_LIB:-/usr/local/lib}"
@@ -36,16 +31,16 @@ for lib in common-display common-privilege; do
 done
 ```
 
-A library loads the other libraries it needs from its own directory, and fails to load if one of them is missing.  Loading a library more than once is harmless.
+A library loads the other libraries it needs from its own directory, and fails to load if one of them is missing.
 
-A function that fails prints a message to stderr and returns one of the values below; the caller decides what to do:
+A function that fails prints a message to stderr and returns one of the values below:
 
 ```bash
 require_nonroot || exit $?
 mount_device_at_path "$device" "$mount" || exit $?
 ```
 
-Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_PRIVILEGE_VERSION`), so it does not overwrite the loading program's `VERSION`.
+Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_PRIVILEGE_VERSION`) to avoid conflicts with the standard `VERSION` used in consumer repos.
 
 ## Return values
 
@@ -57,7 +52,7 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DISPL
 | 103 | `E_COMMON_MOUNT` | common-device.sh | The device can't be mounted |
 | 104 | `E_COMMON_UNMOUNT` | common-device.sh | The path can't be unmounted; something is using it |
 
-105-119 are unassigned.  Repositories use 10-59 for their own values and never 100-119.
+105-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
 ## common-display.sh
 
@@ -91,10 +86,6 @@ Loads `common-display.sh`.
 
 Usage: `bash common-install.sh [-h|--help] [-V|--version]`
 
-Installs the libraries as described under Installation.  Run as the user; `sudo` is used only for the install.  It loads `common-display.sh` and `common-privilege.sh` from its own directory, since the installed copies may not exist yet.
+Installs the libraries as described above under Installation.  When run, it loads `common-display.sh` and `common-privilege.sh` from its own directory, since the installed copies may not exist yet.
 
-Exit values: `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed, `100` run as root, `101` a required command (`install`, `sudo`) is missing.
-
-## Changes
-
-An existing function's behavior changes only as a planned migration across the repositories that use it; new behavior gets a new function.
+Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (`install`, `sudo`) is missing to match the common constants.
