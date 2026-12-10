@@ -1,36 +1,42 @@
 # common-bash
 
-Bash libraries of functions used by other programs .  Each library is installed once, into `/usr/local/lib`, and loaded from there by the programs that use it.
+Bash libraries of functions used by other programs.  Each library is installed once, into `/usr/local/lib/common-bash/`, and loaded from there by the programs that use it.
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
+## Layout
+
+The repository root holds only the libraries, the files that get installed.  `setup/` holds the helpers that run only from a clone of the repo: `install.sh`, `deploy.sh` and `exits.sh` (their exit values).
+
 ## Installation
 
-From a clone of this repo:
+From the root of a clone of this repo:
 
 ```bash
-bash common-install.sh
+bash setup/install.sh
 ```
 
-This installs each library listed in `COMMON_LIBS` (in `common-install.sh`) into `/usr/local/lib`, owned by root, mode 644, with its name unchanged.  Use the install again to deploy after changes.  A new library is added to `COMMON_LIBS`.
+This installs each library listed in `COMMON_LIBS` (in `setup/install.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged (the libraries are named without the repository prefix, e.g. `display.sh`).  Use the install again to deploy after changes.  A new library is added to `COMMON_LIBS`.
 
-To install on other hosts, from a clone of this repo:
+Earlier versions installed the libraries flat into `/usr/local/lib` as `common-*.sh`.  Those copies are not removed by the install; remove them once every program that loads them has moved to `/usr/local/lib/common-bash/`.
+
+To install on other hosts, from the root of a clone of this repo:
 
 ```bash
-bash common-deploy.sh <target> [<target>...]
+bash setup/deploy.sh <target> [<target>...]
 ```
 
-This copies the files to each target and runs `common-install.sh` there (see common-deploy.sh below).
+This copies the files to each target and runs `setup/install.sh` there (see setup/deploy.sh below).
 
 ## Using the libraries
 
-It is recommened that any repo that uses these libraries list `common-bash` as a requirement in its README, and that the repo's installer checks that the libraries it loads are installed and stops with its own dependency exit value if they are not.
+It is recommended that any repo that uses these libraries list `common-bash` as a requirement in its README, and that the repo's installer checks that the libraries it loads are installed and stops with its own dependency exit value if they are not.
 
 To load a library by name, with the directory as a parameter:
 
 ```bash
-COMMON_LIB="${COMMON_LIB:-/usr/local/lib}"
-for lib in common-display common-privilege; do
+COMMON_LIB="${COMMON_LIB:-/usr/local/lib/common-bash}"
+for lib in display privilege; do
   # shellcheck source=/dev/null
   if ! source "$COMMON_LIB/$lib.sh"; then
     echo "Unable to load $lib.sh from $COMMON_LIB." >&2
@@ -54,15 +60,15 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DISPL
 
 | Value | Name | Library | Meaning |
 |---|---|---|---|
-| 100 | `E_COMMON_PRIVILEGE` | common-privilege.sh | Run as root; run it as the user, without sudo |
-| 101 | `E_COMMON_DEPENDENCY` | common-privilege.sh | A required command is missing; install it |
-| 102 | `E_COMMON_DIRECTORY` | common-device.sh | A mount point or directory can't be created or removed |
-| 103 | `E_COMMON_MOUNT` | common-device.sh | The device can't be mounted |
-| 104 | `E_COMMON_UNMOUNT` | common-device.sh | The path can't be unmounted; something is using it |
+| 100 | `E_COMMON_PRIVILEGE` | privilege.sh | Run as root; run it as the user, without sudo |
+| 101 | `E_COMMON_DEPENDENCY` | privilege.sh | A required command is missing; install it |
+| 102 | `E_COMMON_DIRECTORY` | device.sh | A mount point or directory can't be created or removed |
+| 103 | `E_COMMON_MOUNT` | device.sh | The device can't be mounted |
+| 104 | `E_COMMON_UNMOUNT` | device.sh | The path can't be unmounted; something is using it |
 
 105-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
-## common-display.sh
+## display.sh
 
 Terminal color names (`NOCOLOR`, `GREEN`, `LTGREEN`, `BLUE`, `LTBLUE`, `BLACK`, `DKGRAY`, `RED`, `LTRED`, `ORANGE`, `YELLOW`, `PURPLE`, `LTPURPLE`, `CYAN`, `LTCYAN`, `LTGRAY`, `WHITE`) and these functions:
 
@@ -74,36 +80,36 @@ Terminal color names (`NOCOLOR`, `GREEN`, `LTGREEN`, `BLUE`, `LTBLUE`, `BLACK`, 
 
 Loads nothing.  Returns no values in 100-119.
 
-## common-privilege.sh
+## privilege.sh
 
 - `require_nonroot`: returns `E_COMMON_PRIVILEGE` if running as root.
 - `require_commands <command>...`: returns `E_COMMON_DEPENDENCY` if any named command is missing, naming each one.
 
-Loads `common-display.sh`.
+Loads `display.sh`.
 
-## common-device.sh
+## device.sh
 
 - `mount_device_at_path <device> <mount> [<dir>]`: creates `<mount>` if needed, mounts `<device>` there and creates `<mount>/<dir>` if given and missing.  Returns `E_COMMON_DIRECTORY` or `E_COMMON_MOUNT`.  If `<dir>` can't be created, the device is left mounted for the caller's cleanup to unmount.
 - `unmount_device_at_path <path>`: unmounts `<path>` if it is mounted.  Returns `E_COMMON_UNMOUNT`.
 - `create_mount_point <prefix>`: creates a uniquely named directory `<prefix>.XXXXXX` and prints its path.  Returns `E_COMMON_DIRECTORY`.
 - `remove_mount_point <path>`: removes a mount point made by `create_mount_point` (it must be empty).  Returns `E_COMMON_DIRECTORY`.
 
-Loads `common-display.sh`.
+Loads `display.sh`.
 
-## common-install.sh
+## setup/install.sh
 
-Usage: `bash common-install.sh [-h|--help] [-V|--version]`
+Usage: `bash setup/install.sh [-h|--help] [-V|--version]`
 
-Installs the libraries as described above under Installation.  When run, it loads `common-display.sh` and `common-privilege.sh` from its own directory, since the installed copies may not exist yet.
+Installs the libraries as described above under Installation.  When run, it loads `display.sh` and `privilege.sh` from the repository root, since the installed copies may not exist yet.
 
-Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (e.g., `install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `common-install-exits.sh`, shared with `common-deploy.sh`.
+Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (e.g., `install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `setup/exits.sh`, shared with `setup/deploy.sh`.
 
-## common-deploy.sh
+## setup/deploy.sh
 
-Usage: `bash common-deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
+Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets.  This copies the repo's `common-*.sh` files to `~/common-bash-deploy` on each target, runs `common-install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
+Deploys common-bash to one or more targets.  This copies the libraries (the `*.sh` files in the repo root) and `setup/install.sh` and `setup/exits.sh` to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
 
-Requires `ssh` and `scp` on the host where is is run, and `sudo` on each target.  Only a clone of this repo is needed: like `common-install.sh`, it loads `common-display.sh` and `common-privilege.sh` from its own directory, the same copies it deploys.
+Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `display.sh` and `privilege.sh` from the repository root, the same copies it deploys.
 
-Exit values are like that of `common-install.sh`.
+Exit values are like that of `setup/install.sh`.

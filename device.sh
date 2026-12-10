@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The version variable is set for the programs that load this library.
 # shellcheck disable=SC2034
+# shellcheck source-path=SCRIPTDIR
 
 # Library for mounting and unmounting devices.
 #
-# Loads: common-display.sh (showx), from this library's own directory.
+# Loads: display.sh (showx), from this library's own directory.
 #
 # Functions:
 #   mount_device_at_path <device> <mount> [<dir>]
@@ -23,10 +24,10 @@
 #                            file system
 #   104  E_COMMON_UNMOUNT    The path can't be unmounted; close whatever is using it
 
-COMMON_DEVICE_VERSION="20261209133733"
+COMMON_DEVICE_VERSION="20261209190125"
 
-# shellcheck source=common-display.sh
-source "$(dirname "${BASH_SOURCE[0]}")/common-display.sh" || return $?
+# shellcheck source=display.sh
+source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
 E_COMMON_DIRECTORY=102
 E_COMMON_MOUNT=103

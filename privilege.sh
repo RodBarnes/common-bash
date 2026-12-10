@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The version variable is set for the programs that load this library.
 # shellcheck disable=SC2034
+# shellcheck source-path=SCRIPTDIR
 
 # Library for checking privileges and required commands.
 #
-# Loads: common-display.sh (showx), from this library's own directory.
+# Loads: display.sh (showx), from this library's own directory.
 #
 # Functions:
 #   require_nonroot               fail if running as root
@@ -14,10 +15,10 @@
 #   100  E_COMMON_PRIVILEGE   Run as root; run it as the user, without sudo
 #   101  E_COMMON_DEPENDENCY  A required command is missing; install it
 
-COMMON_PRIVILEGE_VERSION="20261209133733"
+COMMON_PRIVILEGE_VERSION="20261209190125"
 
-# shellcheck source=common-display.sh
-source "$(dirname "${BASH_SOURCE[0]}")/common-display.sh" || return $?
+# shellcheck source=display.sh
+source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
 E_COMMON_PRIVILEGE=100
 E_COMMON_DEPENDENCY=101

@@ -17,7 +17,7 @@
 # Return values: none in 100-119.  confirm returns 1 for the answer "no"; that is
 # the answer, used in an if, not a failure.
 
-COMMON_DISPLAY_VERSION="20261209133733"
+COMMON_DISPLAY_VERSION="20261209184545"
 
 # Names for terminal color codes for use with printx & readx
 
