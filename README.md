@@ -1,12 +1,12 @@
 # common-bash
 
-Bash libraries of functions used by other programs.  Each library is installed once, into `/usr/local/lib/common-bash/`, and loaded from there by the programs that use it.
+Bash libraries of functions used by other programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
 ## Layout
 
-The repository root holds only the libraries, the files that get installed.  `setup/` holds the helpers that run only from a clone of the repo: `install.sh`, `deploy.sh` and `exits.sh` (their exit values).
+The repo's root holds only the libraries, the files that get installed.  Helpers (not deployed) are in `setup/` and intended to be run from a clone of the repo: `install.sh`, `deploy.sh` and `exits.sh` (their exit values).
 
 ## Installation
 
@@ -54,7 +54,7 @@ require_nonroot || exit $?
 mount_device_at_path "$device" "$mount" || exit $?
 ```
 
-Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_PRIVILEGE_VERSION`) to avoid conflicts with the standard `VERSION` used in consumer repos.
+Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
 
 ## Return values
 
