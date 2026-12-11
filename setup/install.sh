@@ -18,12 +18,13 @@
 #   100  E_COMMON_PRIVILEGE   Run as root; run it as the user
 #   101  E_COMMON_DEPENDENCY  A required command (install, sudo) is missing
 
-VERSION="20261209185727"
+VERSION="20261211141330"
 
 # The libraries to install; a new library is added here
 readonly -a COMMON_LIBS=(
   display.sh
   device.sh
+  log.sh
   privilege.sh
 )
 readonly DEST=/usr/local/lib/common-bash

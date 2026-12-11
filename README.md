@@ -54,7 +54,7 @@ require_nonroot || exit $?
 mount_device_at_path "$device" "$mount" || exit $?
 ```
 
-Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
+Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_LOG_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
 
 ## Return values
 
@@ -66,8 +66,10 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DISPL
 | 103 | `E_COMMON_MOUNT` | device.sh | The device can't be mounted |
 | 104 | `E_COMMON_UNMOUNT` | device.sh | The path can't be unmounted; something is using it |
 | 105 | `E_COMMON_ROOT` | privilege.sh | Not run as root; run it with sudo |
+| 106 | `E_COMMON_DEVICE` | device.sh | No block device matches the designator |
+| 107 | `E_COMMON_LOG` | log.sh | The log file can't be created |
 
-106-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
+108-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
 ## display.sh
 
@@ -95,6 +97,24 @@ Loads `display.sh`.
 - `unmount_device_at_path <path>`: unmounts `<path>` if it is mounted.  Returns `E_COMMON_UNMOUNT`.
 - `create_mount_point <prefix>`: creates a uniquely named directory `<prefix>.XXXXXX` and prints its path.  Returns `E_COMMON_DIRECTORY`.
 - `remove_mount_point <path>`: removes a mount point made by `create_mount_point` (it must be empty).  Returns `E_COMMON_DIRECTORY`.
+- `get_device <designator>`: prints the block device for a device path (`/dev/sdb6`), a device name (`sdb6`), a UUID, a PARTUUID or a LABEL, matched exactly.  Returns `E_COMMON_DEVICE`.
+- `mount_new_point <device> <prefix> [<dir>]`: creates a mount point `<prefix>.XXXXXX`, mounts `<device>` there (creating `<dir>` under it if given) and prints the mount point.  On failure nothing is left mounted or created.  Returns the value of `create_mount_point` or `mount_device_at_path`.
+- `release_mount_point <path>`: unmounts `<path>` if it is mounted and removes it; nothing is done for an empty path.  Returns the value of `unmount_device_at_path` or `remove_mount_point`.
+
+Loads `display.sh`.
+
+## log.sh
+
+- `create_log <program> <name>`: creates (or empties) `/tmp/<program>_<name>.log` and prints its path.  Returns `E_COMMON_LOG`.
+- `follow_log <file>`: shows the file on the terminal as it grows (`tail -f`).  Call it directly, not in `$(...)`, so that `unfollow_log` can stop it.
+- `unfollow_log`: stops following the file, if it is followed.
+
+```bash
+g_logfile=$(create_log "$(basename "$0")" "$name") || exit $?
+follow_log "$g_logfile"
+...
+unfollow_log
+```
 
 Loads `display.sh`.
 
