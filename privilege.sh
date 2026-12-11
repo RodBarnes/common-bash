@@ -17,7 +17,7 @@
 #   101  E_COMMON_DEPENDENCY  A required command is missing; install it
 #   105  E_COMMON_ROOT        Not run as root; run it with sudo
 
-COMMON_PRIVILEGE_VERSION="20261209190125"
+COMMON_PRIVILEGE_VERSION="20261211115431"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
