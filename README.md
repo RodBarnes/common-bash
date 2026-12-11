@@ -65,8 +65,9 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DISPL
 | 102 | `E_COMMON_DIRECTORY` | device.sh | A mount point or directory can't be created or removed |
 | 103 | `E_COMMON_MOUNT` | device.sh | The device can't be mounted |
 | 104 | `E_COMMON_UNMOUNT` | device.sh | The path can't be unmounted; something is using it |
+| 105 | `E_COMMON_ROOT` | privilege.sh | Not run as root; run it with sudo |
 
-105-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
+106-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
 ## display.sh
 
@@ -83,6 +84,7 @@ Loads nothing.  Returns no values in 100-119.
 ## privilege.sh
 
 - `require_nonroot`: returns `E_COMMON_PRIVILEGE` if running as root.
+- `require_root`: returns `E_COMMON_ROOT` if not running as root.
 - `require_commands <command>...`: returns `E_COMMON_DEPENDENCY` if any named command is missing, naming each one.
 
 Loads `display.sh`.

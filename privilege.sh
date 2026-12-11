@@ -9,11 +9,13 @@
 #
 # Functions:
 #   require_nonroot               fail if running as root
+#   require_root                  fail if not running as root
 #   require_commands <command>... fail if any named command is missing; names each one
 #
 # Return values:
 #   100  E_COMMON_PRIVILEGE   Run as root; run it as the user, without sudo
 #   101  E_COMMON_DEPENDENCY  A required command is missing; install it
+#   105  E_COMMON_ROOT        Not run as root; run it with sudo
 
 COMMON_PRIVILEGE_VERSION="20261209190125"
 
@@ -22,12 +24,21 @@ source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
 E_COMMON_PRIVILEGE=100
 E_COMMON_DEPENDENCY=101
+E_COMMON_ROOT=105
 
 # Return E_COMMON_PRIVILEGE if running as root
 require_nonroot() {
   if [[ "$EUID" -eq 0 ]]; then
     showx "Run this as the user, without sudo; it elevates only the steps that need it."
     return "$E_COMMON_PRIVILEGE"
+  fi
+}
+
+# Return E_COMMON_ROOT if not running as root
+require_root() {
+  if [[ "$EUID" -ne 0 ]]; then
+    showx "Run this as root, with sudo."
+    return "$E_COMMON_ROOT"
   fi
 }
 
