@@ -18,7 +18,7 @@
 #   100  E_COMMON_PRIVILEGE   Run as root; run it as the user
 #   101  E_COMMON_DEPENDENCY  A required command (install, sudo) is missing
 
-VERSION="20261211141330"
+VERSION="20261211142702"
 
 # The libraries to install; a new library is added here
 readonly -a COMMON_LIBS=(
@@ -60,7 +60,7 @@ show_syntax() {
 # --------------------
 
 if ! opts=$(getopt --options hV --longoptions help,version --name "$(basename "$0")" -- "$@"); then
-  show_syntax
+  show_syntax >&2
   exit "$E_ARGUMENT"
 fi
 eval set -- "$opts"
@@ -69,13 +69,13 @@ while true; do
     -h|--help)    show_syntax; exit 0 ;;
     -V|--version) echo "$(basename "$0") v$VERSION"; exit 0 ;;
     --)           shift; break ;;
-    *)            show_syntax; exit "$E_ARGUMENT" ;;
+    *)            show_syntax >&2; exit "$E_ARGUMENT" ;;
   esac
 done
 
 if (( $# > 0 )); then
   showx "Unexpected argument: $1"
-  show_syntax
+  show_syntax >&2
   exit "$E_ARGUMENT"
 fi
 
@@ -96,5 +96,5 @@ for name in "${COMMON_LIBS[@]}"; do
     showx "Unable to install $name as $DEST/$name."
     exit "$E_COMMAND"
   fi
-  show "Installed $DEST/$name"
+  echo "Installed $DEST/$name"
 done
