@@ -1,14 +1,17 @@
 # common-bash
-
+## General
 Liibraries of functions used by other bash programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
-## Layout
+### Version
+Each script has a variable (VERSION or similar) that is serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  The value displays with the `-V|--version` option.
+
+### Layout
 
 The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh` and `deploy.sh`.  The `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values) are sourced by `install.sh` and `deploy.sh`.
 
-## Installation
+### Installation
 
 From the root of a clone of this repo:
 
@@ -26,7 +29,7 @@ bash setup/deploy.sh <target> [<target>...]
 
 This copies the files to each target (using the ssh connection of the user) and runs `setup/install.sh` there (see setup/deploy.sh below).
 
-## Using the libraries
+### Using the libraries
 
 This repo's own `setup/install.sh` and `setup/deploy.sh` employ the same model and can be used as examples when creating those for another repo.
 
@@ -47,7 +50,7 @@ done
 
 A library loads the other libraries it needs from its own directory, and fails to load if one of them is missing.
 
-## Return values
+### Return values
 A function that fails prints a message to stderr and returns one of the values below:
 
 | Value | Name | Library | Meaning |
