@@ -28,6 +28,8 @@ This copies the files to each target (using the ssh connection of the user) and 
 
 ## Using the libraries
 
+This repo's own `setup/install.sh` and `setup/deploy.sh` employ the same model and can be used as examples when creating those for another repo.
+
 Any repo that uses these libraries should list `common-bash` as a requirement in its README, and that repo's installer should check that the libraries it loads are installed, stopping with its own dependency exit value if they are not present.
 
 To load a library by name, with the directory as a parameter:
@@ -146,22 +148,11 @@ Loads `display.sh`.
   - `<file>`: the log file.
 - `unfollow_log`: stops following the log file, if it is followed.
 
-### Example
-
-```bash
-g_logfile=$(create_log "$(basename "$0")" "$name") || exit $?
-follow_log "$g_logfile"
-...
-unfollow_log
-```
-
 ## manifest.sh
 
 A repository whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in its `setup/install.sh` and `setup/deploy.sh`.
 
 The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.
-
-This repo's own `install.sh` and `deploy.sh` employ the same model and can be used as examples when creating those for another repo.
 
 ## installation.sh
 
@@ -186,16 +177,6 @@ Requires `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `re
   - Returns `E_COMMON_ARGUMENT`, `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
 - `reload_systemd`: reloads systemd's unit files (`systemctl daemon-reload`).
   - Returns `E_COMMON_INSTALL`.
-
-### Example
-
-```bash
-require_nonroot || exit $?
-require_commands install sudo cmp stat dpkg-query || exit $?
-check_packages rsync jq || exit $?
-install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?
-install_files "$g_repo_dir" "$PROG_DEST" "$PROG_MODE" "$PROG_NAMING" "$PROG_EXISTING" "${PROG_FILES[@]}" || exit $?
-```
 
 ## deployment.sh
 
@@ -229,15 +210,6 @@ Requires `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller c
   - `<target>`, `<control>`: as given to `open_connection`.
 - `remove_staging <dir>`: removes the temporary directory; does nothing for an empty path.  For the caller's EXIT trap.
   - `<dir>`: the directory from `make_staging`.
-
-### Example
-
-```bash
-g_tmp=$(make_staging) || exit $?
-trap cleanup EXIT    # cleanup() calls remove_staging "$g_tmp"
-stage_files "$g_repo_dir" "$g_tmp/example-deploy" "${STAGE_FILES[@]}" || exit $?
-deploy_targets example "$g_tmp/example-deploy" "$@" || exit $?
-```
 
 ## setup/install.sh
 
