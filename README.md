@@ -5,11 +5,7 @@ Liibraries of functions used by other bash programs.  Each library is installed 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
 ### Version
-Each script has a variable (VERSION or similar) that is serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  The value displays with the `-V|--version` option.
-
-### Layout
-
-The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh` and `deploy.sh`.  The `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values) are sourced by `install.sh` and `deploy.sh`.
+Each script has a variable (VERSION or similar) that is serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  Programs display the value with the `-V|--version` option.
 
 ### Installation
 
@@ -153,9 +149,9 @@ Loads `display.sh`.
 
 ## manifest.sh
 
-A repository whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in its `setup/install.sh` and `setup/deploy.sh`.
+Repositories whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in its `setup/install.sh` and `setup/deploy.sh`.
 
-The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.
+A consumer repo's manifest holds the values for installing and deploying the repo's files.  These are passed to the functions in `installation.sh` and `deployment.sh` .
 
 ## installation.sh
 
