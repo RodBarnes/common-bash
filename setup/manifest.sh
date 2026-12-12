@@ -2,16 +2,20 @@
 # The values are set for the programs that load this file.
 # shellcheck disable=SC2034
 
-# Manifest of common-bash: what is installed and deployed.  Loaded by
-# setup/install.sh (what to install, and where) and setup/deploy.sh (what to
-# stage: every file installed, plus SETUP_FILES).  A file to install is added
-# here only; both scripts follow.
+# Manifest of common-bash: what is installed and deployed, where and how.
+# Loaded by setup/install.sh, which passes each category's values to the
+# installation.sh functions, and setup/deploy.sh, which stages STAGE_FILES.
+# A file is added to its category's list here; a new category also needs its
+# list added to STAGE_FILES and a line in setup/install.sh.
 
 readonly NAME=common-bash
 readonly STAGING=common-bash-deploy   # directory in the user's home on each target
+readonly DIR_MODE=755                 # mode of the directories install.sh creates
 
-# The libraries, from the repository root, installed 644 under their own names
+# The libraries, from the repository root, installed under their own names
 readonly LIB_DEST=/usr/local/lib/common-bash
+readonly LIB_MODE=644
+readonly LIB_NAMING=keep
 readonly -a LIB_FILES=(
   deployment.sh
   device.sh
@@ -26,4 +30,10 @@ readonly -a SETUP_FILES=(
   setup/install.sh
   setup/exits.sh
   setup/manifest.sh
+)
+
+# Everything deploy.sh stages: every file installed, and the setup files
+readonly -a STAGE_FILES=(
+  "${LIB_FILES[@]}"
+  "${SETUP_FILES[@]}"
 )

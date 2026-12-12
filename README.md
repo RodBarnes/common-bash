@@ -123,6 +123,10 @@ unfollow_log
 
 Loads `display.sh`.
 
+## Setup manifest
+
+A repository that uses `installation.sh` and `deployment.sh` keeps its data in `setup/manifest.sh` and its steps in `setup/install.sh` and `setup/deploy.sh`.  The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.  The libraries know nothing of any repository: everything comes in as arguments.  common-bash's own `setup/` follows the same form.
+
 ## installation.sh
 
 Functions for a repository's installer (`setup/install.sh`).  The caller passes every directory; the library reads none of the caller's variables.
@@ -138,8 +142,8 @@ Needs `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reloa
 require_nonroot || exit $?
 require_commands install sudo cmp stat dpkg-query || exit $?
 check_packages rsync jq || exit $?
-install_files "$g_repo_dir" /usr/local/lib/example 644 keep shared.sh || exit $?
-install_files "$g_repo_dir" /usr/local/bin 755 strip example-run.sh || exit $?
+install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "${LIB_FILES[@]}" || exit $?
+install_files "$g_repo_dir" "$PROG_DEST" "$PROG_MODE" "$PROG_NAMING" "${PROG_FILES[@]}" || exit $?
 ```
 
 Loads `display.sh`.
@@ -156,12 +160,12 @@ Functions for a repository's deploy script (`setup/deploy.sh`).  The caller pass
 - `deploy_targets <name> <staging dir> <target>...`: runs `deploy_target` for each target; a failure is reported and the next target goes on.  Returns `E_COMMON_DEPLOY`, after naming the failed targets, if any failed.
 - `remove_staging <dir>`: removes the temporary directory; nothing is done for an empty path.  For the caller's EXIT trap.
 
-The staging directory's name is the directory name used on each target (e.g. `~/example-deploy`); `<name>` is the repository's name, used in messages.  Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
+The staging directory's name is the directory name used on each target (e.g. `~/example-deploy`); `<name>` is the repository's name, used in messages.  The staged directory must hold the repository's installer as `setup/install.sh`: that is what is run on each target.  Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
 
 ```bash
 g_tmp=$(make_staging) || exit $?
 trap cleanup EXIT    # cleanup() calls remove_staging "$g_tmp"
-stage_files "$g_repo_dir" "$g_tmp/example-deploy" "${LIB_FILES[@]}" "${PROG_FILES[@]}" "${SETUP_FILES[@]}" || exit $?
+stage_files "$g_repo_dir" "$g_tmp/example-deploy" "${STAGE_FILES[@]}" || exit $?
 deploy_targets example "$g_tmp/example-deploy" "$@" || exit $?
 ```
 
@@ -179,7 +183,7 @@ Exit values: its own `10` bad argument and `11` a library can't be loaded from t
 
 Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets, using `deployment.sh`.  This copies the files named in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  Each target is logged in to once per deployment: if the target accepts a key from this host, nothing is asked; if not, a message says so and ssh asks for the user's password on the target once.  On the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
+Deploys common-bash to one or more targets, using `deployment.sh`.  This copies the files in `STAGE_FILES` in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  Each target is logged in to once per deployment: if the target accepts a key from this host, nothing is asked; if not, a message says so and ssh asks for the user's password on the target once.  On the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
 
 Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `deployment.sh` from the repository root, the same copies it deploys.
 

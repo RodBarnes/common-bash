@@ -2,12 +2,12 @@
 # shellcheck source-path=SCRIPTDIR
 
 # Install the common-bash libraries.
-# Each library in LIB_FILES (setup/manifest.sh) is installed from the
-# repository root (the parent of this script's directory) into LIB_DEST
-# (/usr/local/lib/common-bash), owned by root, readable (644), named without
-# the repository prefix; the programs that use it load it by that name from
-# that directory, which is created (755) if needed.  A library already
-# installed unchanged is skipped.
+# Each library in LIB_FILES is installed from the repository root (the parent
+# of this script's directory) into LIB_DEST, owned by root, with LIB_MODE and
+# LIB_NAMING; the directory is created with DIR_MODE if needed.  The values
+# are in setup/manifest.sh.  The programs that use a library load it by its
+# name from that directory.  A library already installed unchanged is
+# skipped.
 #
 # Run with bash (bash setup/install.sh), as the user; sudo is used only for
 # the install.
@@ -22,7 +22,7 @@
 #                             repository root
 #   110  E_COMMON_INSTALL     install failed for the directory or a library
 
-VERSION="20261212120000"
+VERSION="20261212140000"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
 # script's own directory, the libraries from the root), since the copies in
@@ -51,7 +51,7 @@ show_syntax() {
   echo "Install the common-bash libraries on this host"
   echo "Syntax: bash setup/$(basename "$0") [-h|--help] [-V|--version]"
   echo "Where:  Installs ${LIB_FILES[*]}"
-  echo "        from $g_repo_dir into $LIB_DEST, mode 644, owned by root."
+  echo "        from $g_repo_dir into $LIB_DEST, mode $LIB_MODE, owned by root."
   echo "        [-h|--help] shows this help."
   echo "        [-V|--version] shows the version."
 }
@@ -83,5 +83,5 @@ fi
 require_nonroot || exit $?
 require_commands install sudo cmp stat || exit $?
 
-make_dirs 755 "$LIB_DEST" || exit $?
-install_files "$g_repo_dir" "$LIB_DEST" 644 keep "${LIB_FILES[@]}" || exit $?
+make_dirs "$DIR_MODE" "$LIB_DEST" || exit $?
+install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "${LIB_FILES[@]}" || exit $?

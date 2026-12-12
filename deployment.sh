@@ -36,7 +36,8 @@
 #
 # The staging directory's name is the directory name used in the user's home
 # on each target (e.g. ~/common-bash-deploy).  <name> is the repository's
-# name, used in messages.
+# name, used in messages.  The staged directory must hold the repository's
+# installer as setup/install.sh: that is what is run on each target.
 #
 # Each target is logged in to once: the first ssh connection is kept open
 # (OpenSSH ControlMaster), and scp and the second ssh use it.  A target that
@@ -50,7 +51,7 @@
 #   112  E_COMMON_DEPLOY   The deployment failed on one or more targets; fix
 #                          the problem shown and deploy to those again
 
-COMMON_DEPLOYMENT_VERSION="20261212120000"
+COMMON_DEPLOYMENT_VERSION="20261212140000"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?

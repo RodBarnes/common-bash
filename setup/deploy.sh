@@ -2,12 +2,12 @@
 # shellcheck source-path=SCRIPTDIR
 
 # Deploy common-bash to one or more targets from this host.
-# Stages the files named in setup/manifest.sh (the libraries in LIB_FILES and
-# the setup files in SETUP_FILES) as STAGING (common-bash-deploy), copies that
-# to the user's home on each target, in the same layout, and runs
-# setup/install.sh there.  The directory is removed when done.  The ssh user
-# is the one ssh's own configuration gives.  A failure on one target is
-# reported and deployment goes on with the next.
+# Stages STAGE_FILES from setup/manifest.sh (every file installed, and the
+# setup files) as STAGING (common-bash-deploy), copies that to the user's home
+# on each target, in the same layout, and runs setup/install.sh there.  The
+# directory is removed when done.  The ssh user is the one ssh's own
+# configuration gives.  A failure on one target is reported and deployment
+# goes on with the next.
 #
 # Run with bash (bash setup/deploy.sh), as the user.  On the target, sudo asks
 # for the password.  Only a clone of this repository is needed on this host:
@@ -22,7 +22,7 @@
 #   111  E_COMMON_STAGE       The files can't be staged on this host
 #   112  E_COMMON_DEPLOY      The deployment failed on one or more targets
 
-VERSION="20261212120000"
+VERSION="20261212140000"
 
 g_setup_dir=$(dirname "$(readlink -f "$0")")
 g_repo_dir=$(dirname "$g_setup_dir")
@@ -47,7 +47,7 @@ done
 g_tmp=""
 
 show_syntax() {
-  echo "Deploy common-bash to one or more targets"
+  echo "Deploy $NAME to one or more targets"
   echo "Syntax: bash setup/$(basename "$0") [-h|--help] [-V|--version] <target> [<target>...]"
   echo "Where:  <target> is the host name or address of a target."
   echo "        [-h|--help] shows this help."
@@ -87,6 +87,6 @@ require_commands ssh scp || exit $?
 
 g_tmp=$(make_staging) || exit $?
 trap cleanup EXIT
-stage_files "$g_repo_dir" "$g_tmp/$STAGING" "${LIB_FILES[@]}" "${SETUP_FILES[@]}" || exit $?
+stage_files "$g_repo_dir" "$g_tmp/$STAGING" "${STAGE_FILES[@]}" || exit $?
 deploy_targets "$NAME" "$g_tmp/$STAGING" "$@" || exit $?
 exit 0
