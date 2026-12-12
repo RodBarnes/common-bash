@@ -6,7 +6,7 @@ The constants defined here are values these libraries' functions return (100-119
 
 ## Layout
 
-The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh`, `deploy.sh`, `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values).
+The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh` and `deploy.sh`.  The `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values) are sourced by `isntall.sh` and `deploy.sh`.
 
 ## Installation
 
@@ -16,9 +16,7 @@ From the root of a clone of this repo:
 bash setup/install.sh
 ```
 
-This installs each library listed in `LIB_FILES` (in `setup/manifest.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged (the libraries are named without the repository prefix, e.g. `display.sh`).  Use the install again to deploy after changes.  A new library is added to `LIB_FILES`; both `setup/install.sh` and `setup/deploy.sh` follow it.
-
-Earlier versions installed the libraries flat into `/usr/local/lib` as `common-*.sh`.  Those copies are not removed by the install; remove them once every program that loads them has moved to `/usr/local/lib/common-bash/`.
+This installs each library listed in `LIB_FILES` (in `setup/manifest.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged.  Use the install/deploy again to distribute after changes.  Additional libraries need to be added to `LIB_FILES` for it to be included in the install/deploy.
 
 To install on other hosts, from the root of a clone of this repo:
 
@@ -26,11 +24,11 @@ To install on other hosts, from the root of a clone of this repo:
 bash setup/deploy.sh <target> [<target>...]
 ```
 
-This copies the files to each target and runs `setup/install.sh` there (see setup/deploy.sh below).
+This copies the files to each target (using the ssh connection of the user) and runs `setup/install.sh` there (see setup/deploy.sh below).
 
 ## Using the libraries
 
-It is recommended that any repo that uses these libraries list `common-bash` as a requirement in its README, and that the repo's installer checks that the libraries it loads are installed and stops with its own dependency exit value if they are not.
+Any repo that uses these libraries should list `common-bash` as a requirement in its README, and that repo's installer should check that the libraries it loads are installed, stopping with its own dependency exit value if they are not present.
 
 To load a library by name, with the directory as a parameter:
 
@@ -47,16 +45,8 @@ done
 
 A library loads the other libraries it needs from its own directory, and fails to load if one of them is missing.
 
-A function that fails prints a message to stderr and returns one of the values below:
-
-```bash
-require_nonroot || exit $?
-mount_device_at_path "$device" "$mount" || exit $?
-```
-
-Each library holds its version as a timestamp in its own variable (`COMMON_DEPLOYMENT_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_DISPLAY_VERSION`, `COMMON_INSTALLATION_VERSION`, `COMMON_LOG_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
-
 ## Return values
+A function that fails prints a message to stderr and returns one of the values below:
 
 | Value | Name | Library | Meaning |
 |---|---|---|---|
@@ -124,13 +114,17 @@ unfollow_log
 
 Loads `display.sh`.
 
-## Setup manifest
+## manifest.sh
 
-A repository that uses `installation.sh` and `deployment.sh` keeps its data in `setup/manifest.sh` and its steps in `setup/install.sh` and `setup/deploy.sh`.  The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.  The libraries know nothing of any repository: everything comes in as arguments.  common-bash's own `setup/` follows the same form.
+A repository whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in it's `setup/install.sh` and `setup/deploy.sh`.
+
+The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.
+
+This repo's own `install.sh` and `deploy.sh` employ the same model and can be used as examples when creating those for another repo.
 
 ## installation.sh
 
-Functions for a repository's installer (`setup/install.sh`).  The caller passes every directory; the library reads none of the caller's variables.
+Functions for a repository's installer (`setup/install.sh`).
 
 - `check_packages <package>...`: returns `E_COMMON_PACKAGE` if any package is not installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It only checks; it never installs.
 - `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode (or sets the mode on one that exists).  Returns `E_COMMON_INSTALL`.
@@ -155,13 +149,13 @@ Functions for a repository's deploy script (`setup/deploy.sh`).  The caller pass
 
 - `make_staging`: creates a temporary directory and prints its path.  Returns `E_COMMON_STAGE`.
 - `stage_files <repo dir> <staging dir> <path>...`: copies each path, relative to the repository directory, into the staging directory at the same relative path.  A path may be a file or a directory (copied whole).  Returns `E_COMMON_STAGE` if a path is missing from the repository directory or can't be copied.
-- `open_connection <target> <control> <command>`: logs in to the target, runs the command there, and keeps the connection open at the socket `<control>` for the `ssh` and `scp` that follow (OpenSSH `ControlMaster`).  Key login is tried first without any prompt; if it fails, a message says why ssh may ask for a password, and ssh is run again so that it can ask.  The connection closes itself 60 seconds after its last use if it is not closed.  Returns `E_COMMON_DEPLOY`.
+- `open_connection <target> <control> <command>`: logs in to the target, runs the command there, and keeps the connection open at the socket `<control>` for the `ssh` and `scp` that follow (OpenSSH `ControlMaster`).  Login is first attempted assuming an ssh key in place.  If that fails, it falls back to standard ssh.  The connection closes itself 60 seconds after its last use if it is not closed.  Returns `E_COMMON_DEPLOY`.
 - `close_connection <target> <control>`: closes the shared connection.
-- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target, runs `setup/install.sh` in it there, and removes it.  The target is logged in to once, with `open_connection`; `scp` and the `ssh` that runs the install use that connection.  Returns `E_COMMON_DEPLOY`.
+- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target under the same name, runs `setup/install.sh` in it there, and removes it.  The target is logged in to once, with `open_connection`; `scp` and the `ssh` that runs the install use that connection.  Returns `E_COMMON_DEPLOY`.
 - `deploy_targets <name> <staging dir> <target>...`: runs `deploy_target` for each target; a failure is reported and the next target goes on.  Returns `E_COMMON_DEPLOY`, after naming the failed targets, if any failed.
 - `remove_staging <dir>`: removes the temporary directory; nothing is done for an empty path.  For the caller's EXIT trap.
 
-The staging directory's name is the directory name used on each target (e.g. `~/example-deploy`); `<name>` is the repository's name, used in messages.  The staged directory must hold the repository's installer as `setup/install.sh`: that is what is run on each target.  Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
+Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
 
 ```bash
 g_tmp=$(make_staging) || exit $?
