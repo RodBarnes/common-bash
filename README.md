@@ -6,7 +6,7 @@ The constants defined here are values these libraries' functions return (100-119
 
 ## Layout
 
-The repo's root holds only the libraries, the files that get installed.  Helpers (not deployed) are in `setup/` and intended to be run from a clone of the repo: `install.sh`, `deploy.sh` and `exits.sh` (their exit values).
+The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh`, `deploy.sh`, `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values).
 
 ## Installation
 
@@ -16,7 +16,7 @@ From the root of a clone of this repo:
 bash setup/install.sh
 ```
 
-This installs each library listed in `COMMON_LIBS` (in `setup/install.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged (the libraries are named without the repository prefix, e.g. `display.sh`).  Use the install again to deploy after changes.  A new library is added to `COMMON_LIBS`.
+This installs each library listed in `LIB_FILES` (in `setup/manifest.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged (the libraries are named without the repository prefix, e.g. `display.sh`).  Use the install again to deploy after changes.  A new library is added to `LIB_FILES`; both `setup/install.sh` and `setup/deploy.sh` follow it.
 
 Earlier versions installed the libraries flat into `/usr/local/lib` as `common-*.sh`.  Those copies are not removed by the install; remove them once every program that loads them has moved to `/usr/local/lib/common-bash/`.
 
@@ -54,7 +54,7 @@ require_nonroot || exit $?
 mount_device_at_path "$device" "$mount" || exit $?
 ```
 
-Each library holds its version as a timestamp in its own variable (`COMMON_DISPLAY_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_LOG_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
+Each library holds its version as a timestamp in its own variable (`COMMON_DEPLOYMENT_VERSION`, `COMMON_DEVICE_VERSION`, `COMMON_DISPLAY_VERSION`, `COMMON_INSTALLATION_VERSION`, `COMMON_LOG_VERSION`, `COMMON_PRIVILEGE_VERSION`) which is updated via a pre-commit git hook.
 
 ## Return values
 
@@ -68,8 +68,13 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DISPL
 | 105 | `E_COMMON_ROOT` | privilege.sh | Not run as root; run it with sudo |
 | 106 | `E_COMMON_DEVICE` | device.sh | No block device matches the designator |
 | 107 | `E_COMMON_LOG` | log.sh | The log file can't be created |
+| 108 | `E_COMMON_PACKAGE` | installation.sh | A required package is not installed; install it |
+| 109 | `E_COMMON_SOURCE` | installation.sh | A file to install is missing from the source directory |
+| 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, or systemd can't be reloaded |
+| 111 | `E_COMMON_STAGE` | deployment.sh | The files to deploy can't be staged on this host |
+| 112 | `E_COMMON_DEPLOY` | deployment.sh | The deployment failed on one or more targets |
 
-108-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
+113-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
 ## display.sh
 
@@ -118,20 +123,64 @@ unfollow_log
 
 Loads `display.sh`.
 
+## installation.sh
+
+Functions for a repository's installer (`setup/install.sh`).  The caller passes every directory; the library reads none of the caller's variables.
+
+- `check_packages <package>...`: returns `E_COMMON_PACKAGE` if any package is not installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It only checks; it never installs.
+- `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode (or sets the mode on one that exists).  Returns `E_COMMON_INSTALL`.
+- `install_files <source dir> <dest dir> <mode> <keep|strip> <file>...`: installs each file from the source directory into the destination directory, owned by root, with the mode, creating missing leading directories.  `strip` removes `.sh` from the installed name; `keep` leaves it.  A file whose installed copy has the same content, mode and owner is skipped (`Unchanged <path>`); otherwise it prints `Installed <path>`.  Returns `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
+- `reload_systemd`: runs `systemctl daemon-reload`.  Returns `E_COMMON_INSTALL`.
+
+Needs `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reload_systemd`; the caller checks for them with `require_commands`.
+
+```bash
+require_nonroot || exit $?
+require_commands install sudo cmp stat dpkg-query || exit $?
+check_packages rsync jq || exit $?
+install_files "$g_repo_dir" /usr/local/lib/example 644 keep shared.sh || exit $?
+install_files "$g_repo_dir" /usr/local/bin 755 strip example-run.sh || exit $?
+```
+
+Loads `display.sh`.
+
+## deployment.sh
+
+Functions for a repository's deploy script (`setup/deploy.sh`).  The caller passes every directory; the library reads none of the caller's variables.
+
+- `make_staging`: creates a temporary directory and prints its path.  Returns `E_COMMON_STAGE`.
+- `stage_files <repo dir> <staging dir> <path>...`: copies each path, relative to the repository directory, into the staging directory at the same relative path.  A path may be a file or a directory (copied whole).  Returns `E_COMMON_STAGE` if a path is missing from the repository directory or can't be copied.
+- `open_connection <target> <control> <command>`: logs in to the target, runs the command there, and keeps the connection open at the socket `<control>` for the `ssh` and `scp` that follow (OpenSSH `ControlMaster`).  Key login is tried first without any prompt; if it fails, a message says why ssh may ask for a password, and ssh is run again so that it can ask.  The connection closes itself 60 seconds after its last use if it is not closed.  Returns `E_COMMON_DEPLOY`.
+- `close_connection <target> <control>`: closes the shared connection.
+- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target, runs `setup/install.sh` in it there, and removes it.  The target is logged in to once, with `open_connection`; `scp` and the `ssh` that runs the install use that connection.  Returns `E_COMMON_DEPLOY`.
+- `deploy_targets <name> <staging dir> <target>...`: runs `deploy_target` for each target; a failure is reported and the next target goes on.  Returns `E_COMMON_DEPLOY`, after naming the failed targets, if any failed.
+- `remove_staging <dir>`: removes the temporary directory; nothing is done for an empty path.  For the caller's EXIT trap.
+
+The staging directory's name is the directory name used on each target (e.g. `~/example-deploy`); `<name>` is the repository's name, used in messages.  Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
+
+```bash
+g_tmp=$(make_staging) || exit $?
+trap cleanup EXIT    # cleanup() calls remove_staging "$g_tmp"
+stage_files "$g_repo_dir" "$g_tmp/example-deploy" "${LIB_FILES[@]}" "${PROG_FILES[@]}" "${SETUP_FILES[@]}" || exit $?
+deploy_targets example "$g_tmp/example-deploy" "$@" || exit $?
+```
+
+Loads `display.sh`.
+
 ## setup/install.sh
 
 Usage: `bash setup/install.sh [-h|--help] [-V|--version]`
 
-Installs the libraries as described above under Installation.  When run, it loads `display.sh` and `privilege.sh` from the repository root, since the installed copies may not exist yet.
+Installs the libraries as described above under Installation, using `installation.sh`.  A library already installed unchanged is skipped.  When run, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `installation.sh` from the repository root, since the installed copies may not exist yet.
 
-Exit values: As a consumer (rather than a common module) reports `10` bad argument, `11` a library can't be found or loaded in the repository, `12` `install` failed.  In addition, it may report `100` run as root, `101` a required command (e.g., `install`, `sudo`) is missing to match the common constants.  Its own values (10-12) are defined in `setup/exits.sh`, shared with `setup/deploy.sh`.
+Exit values: its own `10` bad argument and `11` a library can't be loaded from the repository, defined in `setup/exits.sh` (shared with `setup/deploy.sh`); and the libraries' `100` run as root, `101` a required command (`install`, `sudo`, `cmp`, `stat`) is missing, `109` a library in `LIB_FILES` is missing from the repository root, `110` `install` failed.
 
 ## setup/deploy.sh
 
 Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets.  This copies the libraries (the `*.sh` files in the repo root) and `setup/install.sh` and `setup/exits.sh` to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives; on the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
+Deploys common-bash to one or more targets, using `deployment.sh`.  This copies the files named in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  Each target is logged in to once per deployment: if the target accepts a key from this host, nothing is asked; if not, a message says so and ssh asks for the user's password on the target once.  On the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
 
-Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `display.sh` and `privilege.sh` from the repository root, the same copies it deploys.
+Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `deployment.sh` from the repository root, the same copies it deploys.
 
-Exit values are like that of `setup/install.sh`.
+Exit values: `10` bad option or no target, `11` a library can't be loaded from the repository, `100` run as root, `101` `ssh` or `scp` is missing, `111` the files can't be staged, `112` the deployment failed on one or more targets.
