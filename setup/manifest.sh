@@ -4,11 +4,18 @@
 
 # What common-bash installs and deploys, where and how.
 
-readonly NAME=common-bash             # name of the repo
-readonly STAGING=common-bash-deploy   # directory in the user's home on each target
+# The names of these values are the ones setup/install.sh and setup/deploy.sh
+# use; see docs/install-deploy.md.
+
+readonly NAME=common-bash             # the repository's name, shown in messages
+readonly STAGING=common-bash-deploy   # directory deploy.sh creates in the user's
+                                      # home on each target
 readonly DIR_MODE=755                 # mode of the directories install.sh creates
 
-# The libraries, from the repository root, installed under their own names
+# One category of installed files: the libraries, from the repository root,
+# installed under their own names.  Each category has these five values under
+# its own prefix (e.g. BIN_ for programs) and an install_files line in
+# setup/install.sh.
 readonly LIB_DEST=/usr/local/lib/common-bash
 readonly LIB_MODE=644
 readonly LIB_NAMING=keep        # keep or strip (.sh removed from the name)
@@ -25,7 +32,8 @@ readonly -a LIB_FILES=(
   privilege.sh
 )
 
-# The setup files the install needs on the target, relative to the repository
+# The setup files the install needs on the target, relative to the repository:
+# setup/install.sh, this file, and every file under setup/ that install.sh loads
 readonly -a SETUP_FILES=(
   setup/install.sh
   setup/exits.sh
@@ -34,6 +42,7 @@ readonly -a SETUP_FILES=(
 
 # Everything deploy.sh stages: every file installed, and the setup files.  A
 # new category needs its list added here and a line in setup/install.sh.
+# deploy.sh copies only these to the target.
 readonly -a STAGE_FILES=(
   "${LIB_FILES[@]}"
   "${SETUP_FILES[@]}"

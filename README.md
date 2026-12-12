@@ -1,11 +1,11 @@
 # common-bash
 ## General
-Liibraries of functions used by other bash programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
+Libraries of functions used by other bash programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
 ### Version
-Each script has a variable (VERSION or similar) that is serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  Programs display the value with the `-V|--version` option.
+Each script has a variable (VERSION or similar) that serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  Programs display the value with the `-V|--version` option.
 
 ### Installation
 
@@ -27,7 +27,7 @@ This copies the files to each target (using the ssh connection of the user) and 
 
 ### Using the libraries
 
-This repo's own `setup/install.sh` and `setup/deploy.sh` employ the same model and can be used as examples when creating those for another repo.
+To build an install/deploy for another repository with these libraries, see [docs/install-deploy.md](docs/install-deploy.md).
 
 Any repo that uses these libraries should list `common-bash` as a requirement in its README, and that repo's installer should check that the libraries it loads are installed, stopping with its own dependency exit value if they are not present.
 
@@ -146,12 +146,6 @@ Loads `display.sh`.
 - `follow_log <file>`: shows the file on the terminal as it grows, until `unfollow_log` is called.  Call it directly, not in `$(...)`.
   - `<file>`: the log file.
 - `unfollow_log`: stops following the log file, if it is followed.
-
-## manifest.sh
-
-Repositories whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in its `setup/install.sh` and `setup/deploy.sh`.
-
-A consumer repo's manifest holds the values for installing and deploying the repo's files.  These are passed to the functions in `installation.sh` and `deployment.sh` .
 
 ## installation.sh
 
