@@ -1,26 +1,9 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
 
-# Deploy common-bash to one or more targets from this host.
-# Stages STAGE_FILES from setup/manifest.sh (every file installed, and the
-# setup files) as STAGING (common-bash-deploy), copies that to the user's home
-# on each target, in the same layout, and runs setup/install.sh there.  The
-# directory is removed when done.  The ssh user is the one ssh's own
-# configuration gives.  A failure on one target is reported and deployment
-# goes on with the next.
-#
-# Run with bash (bash setup/deploy.sh), as the user.  On the target, sudo asks
-# for the password.  Only a clone of this repository is needed on this host:
-# the libraries are loaded from the repository root, the same copies it
-# deploys.
-#
-# Exit values (defined in exits.sh):
-#   10   E_ARGUMENT           A bad option, or no target; check the syntax (-h)
-#   11   E_FILE               A file can't be loaded from the repository
-# Values from 100 come from this repository's libraries it loads
-# (privilege.sh and deployment.sh); see their headers.
+# Deploys common-bash to targets and installs it there.
 
-VERSION="20261212140000"
+VERSION="20261212144233"
 
 g_setup_dir=$(dirname "$(readlink -f "$0")")
 g_repo_dir=$(dirname "$g_setup_dir")

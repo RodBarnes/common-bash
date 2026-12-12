@@ -3,61 +3,18 @@
 # shellcheck disable=SC2034
 # shellcheck source-path=SCRIPTDIR
 
-# Library for a repository's deploy script (setup/deploy.sh): stages the
-# repository's files on this host, copies them to each target and runs the
-# repository's setup/install.sh there.  The caller passes every directory;
-# nothing is read from the caller's variables.
-#
-# Loads: display.sh (showx), from this library's own directory.
-#
-# Needs: mktemp, cp, ssh, scp on this host; bash and the repository's
-# installer's own needs on each target.  The caller checks for ssh and scp
-# with require_commands.
-#
-# Functions:
-#   make_staging                  create a temporary directory; print its path
-#   stage_files <repo dir> <staging dir> <path>...
-#                                 copy each <path> (a file or a directory,
-#                                 relative to <repo dir>) into <staging dir>,
-#                                 keeping its layout
-#   open_connection <target> <control> <command>
-#                                 log in to <target> once, run <command>, and
-#                                 leave a shared connection at socket <control>
-#   close_connection <target> <control>
-#                                 close the shared connection
-#   deploy_target <name> <staging dir> <target>
-#                                 copy <staging dir> to <target>, run
-#                                 setup/install.sh in it there, remove it
-#   deploy_targets <name> <staging dir> <target>...
-#                                 deploy_target to each target in turn; a
-#                                 failure is reported and the next goes on
-#   remove_staging <dir>          remove the temporary directory, if set; for
-#                                 the caller's EXIT trap
-#
-# The staging directory's name is the directory name used in the user's home
-# on each target (e.g. ~/common-bash-deploy).  <name> is the repository's
-# name, used in messages.  The staged directory must hold the repository's
-# installer as setup/install.sh: that is what is run on each target.
-#
-# Each target is logged in to once: the first ssh connection is kept open
-# (OpenSSH ControlMaster), and scp and the second ssh use it.  A target that
-# accepts a key from this host asks for nothing; for one that does not, a
-# message says why ssh is about to ask, and ssh asks for the password once.
-# The socket is kept beside the staging directory, in the temporary directory.
-#
-# Return values:
-#   111  E_COMMON_STAGE    The files can't be staged on this host; see the
-#                          message before it
-#   112  E_COMMON_DEPLOY   The deployment failed on one or more targets; fix
-#                          the problem shown and deploy to those again
+# Functions used by a repository's setup/deploy.sh to distribute its contents to
+# targets.
 
-COMMON_DEPLOYMENT_VERSION="20261212140000"
+COMMON_DEPLOYMENT_VERSION="20261212144233"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_STAGE=111
-E_COMMON_DEPLOY=112
+E_COMMON_STAGE=111   # The files can't be staged on this host; see the
+                     # message before it
+E_COMMON_DEPLOY=112  # The deployment failed on one or more targets; fix
+                     # the problem shown and deploy to those again
 
 # Create a temporary directory and print its path.
 # Returns E_COMMON_STAGE if it can't be created.

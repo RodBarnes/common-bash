@@ -3,27 +3,14 @@
 # shellcheck disable=SC2034
 # shellcheck source-path=SCRIPTDIR
 
-# Library for a program's log file in /tmp, optionally followed on the terminal.
-#
-# Loads: display.sh (showx), from this library's own directory.
-#
-# Functions:
-#   create_log <program> <name>   create (or empty) /tmp/<program>_<name>.log;
-#                                 print its path
-#   follow_log <file>             show <file> on the terminal as it grows
-#                                 (tail -f); call it directly, not in $(...),
-#                                 so that unfollow_log can stop it
-#   unfollow_log                  stop following the file, if it is followed
-#
-# Return values:
-#   107  E_COMMON_LOG        The log file can't be created; check /tmp
+# Functions used by programs to keep a log file and show it on the terminal.
 
-COMMON_LOG_VERSION="20261211141330"
+COMMON_LOG_VERSION="20261212144233"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_LOG=107
+E_COMMON_LOG=107  # The log file can't be created; check /tmp
 
 g_common_log_tail_pid=""    # Set by follow_log; the tail process following the log
 

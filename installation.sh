@@ -3,47 +3,20 @@
 # shellcheck disable=SC2034
 # shellcheck source-path=SCRIPTDIR
 
-# Library for a repository's installer (setup/install.sh): checks the
-# packages it needs and installs its files on this host.  The caller passes
-# every directory; nothing is read from the caller's variables.
-#
-# Loads: display.sh (showx), from this library's own directory.
-#
-# Needs: sudo, install, cmp, stat, dpkg-query, systemctl (reload_systemd only).
-# The caller checks for them with require_commands.
-#
-# Functions:
-#   check_packages <package>...   fail if any package is not installed; names
-#                                 every missing one
-#   make_dirs <mode> <dir>...     create each directory (owned by root) with
-#                                 <mode>, or set <mode> on it if it exists
-#   install_files <source dir> <dest dir> <mode> <keep|strip> <replace|preserve> <file>...
-#                                 install each <file> from <source dir> into
-#                                 <dest dir>, owned by root, with <mode>;
-#                                 strip removes .sh from the installed name;
-#                                 replace installs over a file that differs,
-#                                 preserve never changes a file that exists;
-#                                 a file already installed unchanged is skipped
-#   reload_systemd                systemctl daemon-reload
-#
-# Return values:
-#   108  E_COMMON_PACKAGE   A required package is not installed; install it
-#   109  E_COMMON_SOURCE    A file to install is missing from the source
-#                           directory; check the repository
-#   110  E_COMMON_INSTALL   A directory or file can't be installed, or systemd
-#                           can't be reloaded; see the message before it
-#   113  E_COMMON_ARGUMENT  A function was given a bad argument (e.g. not keep
-#                           or strip); correct the caller
+# Functions used by a repository's setup/install.sh to install its files on a host.
 
-COMMON_INSTALLATION_VERSION="20261212160000"
+COMMON_INSTALLATION_VERSION="20261212144233"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_PACKAGE=108
-E_COMMON_SOURCE=109
-E_COMMON_INSTALL=110
-E_COMMON_ARGUMENT=113
+E_COMMON_PACKAGE=108   # A required package is not installed; install it
+E_COMMON_SOURCE=109    # A file to install is missing from the source
+                       # directory; check the repository
+E_COMMON_INSTALL=110   # A directory or file can't be installed, or systemd
+                       # can't be reloaded; see the message before it
+E_COMMON_ARGUMENT=113  # A function was given a bad argument (e.g. not keep
+                       # or strip); correct the caller
 
 # Return E_COMMON_PACKAGE if any of the named packages is not installed;
 # names every missing one.  A package removed with its configuration files

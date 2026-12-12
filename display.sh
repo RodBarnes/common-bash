@@ -2,22 +2,9 @@
 # The color names and version variables are set for the programs that load this library.
 # shellcheck disable=SC2034
 
-# Library of terminal colors and functions for displaying text and asking for input.
-#
-# Loads: nothing.
-#
-# Functions:
-#   printx <text>                 print <text> in color to stdout
-#   readx <prompt> <variable>     show <prompt> in color on stderr and read into <variable>
-#   show <text>...                echo to stderr, so it is not part of a function's output
-#   showx <text>...               printx to stderr
-#   confirm <prompt>              ask until the answer is yes or no
-#   choose_item <prompt> <line>...  ask for one of the numbered lines; print its number
-#
-# Return values: none in 100-119.  confirm returns 1 for the answer "no"; that is
-# the answer, used in an if, not a failure.
+# Functions used by programs to display text in color and ask for input.
 
-COMMON_DISPLAY_VERSION="20261209184545"
+COMMON_DISPLAY_VERSION="20261212144233"
 
 # Names for terminal color codes for use with printx & readx
 

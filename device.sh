@@ -3,44 +3,20 @@
 # shellcheck disable=SC2034
 # shellcheck source-path=SCRIPTDIR
 
-# Library for mounting and unmounting devices.
-#
-# Loads: display.sh (showx), from this library's own directory.
-#
-# Functions:
-#   mount_device_at_path <device> <mount> [<dir>]
-#                                 mount <device> at <mount>, creating <mount> if needed,
-#                                 and create <mount>/<dir> if given and missing
-#   unmount_device_at_path <path> unmount <path> if it is mounted
-#   create_mount_point <prefix>   create a uniquely named directory <prefix>.XXXXXX;
-#                                 print its path
-#   remove_mount_point <path>     remove a mount point made by create_mount_point
-#                                 (must be empty)
-#   get_device <designator>       print the block device for a device path or
-#                                 name, UUID, PARTUUID or LABEL
-#   mount_new_point <device> <prefix> [<dir>]
-#                                 create a mount point <prefix>.XXXXXX, mount
-#                                 <device> there (creating <dir> if given);
-#                                 print the mount point
-#   release_mount_point <path>    unmount <path> and remove it
-#
-# Return values:
-#   102  E_COMMON_DIRECTORY  A mount point or directory can't be created or removed;
-#                            check the path and its permissions
-#   103  E_COMMON_MOUNT      The device can't be mounted; check the device and its
-#                            file system
-#   104  E_COMMON_UNMOUNT    The path can't be unmounted; close whatever is using it
-#   106  E_COMMON_DEVICE     No block device matches the designator; check it
+# Functions used by programs to mount and unmount block devices.
 
-COMMON_DEVICE_VERSION="20261211141330"
+COMMON_DEVICE_VERSION="20261212144233"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_DIRECTORY=102
-E_COMMON_MOUNT=103
-E_COMMON_UNMOUNT=104
-E_COMMON_DEVICE=106
+E_COMMON_DIRECTORY=102  # A mount point or directory can't be created or
+                        # removed; check the path and its permissions
+E_COMMON_MOUNT=103      # The device can't be mounted; check the device and
+                        # its file system
+E_COMMON_UNMOUNT=104    # The path can't be unmounted; close whatever is
+                        # using it
+E_COMMON_DEVICE=106     # No block device matches the designator; check it
 
 mount_device_at_path() {
   local device

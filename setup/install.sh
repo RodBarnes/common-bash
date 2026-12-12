@@ -1,24 +1,9 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
 
-# Install the common-bash libraries.
-# Each library in LIB_FILES is installed from the repository root (the parent
-# of this script's directory) into LIB_DEST, owned by root, with LIB_MODE and
-# LIB_NAMING; the directory is created with DIR_MODE if needed.  The values
-# are in setup/manifest.sh.  The programs that use a library load it by its
-# name from that directory.  A library already installed unchanged is
-# skipped.
-#
-# Run with bash (bash setup/install.sh), as the user; sudo is used only for
-# the install.
-#
-# Exit values (defined in exits.sh):
-#   10   E_ARGUMENT           A bad argument; check the syntax (-h)
-#   11   E_FILE               A file can't be loaded from the repository
-# Values from 100 come from this repository's libraries it loads
-# (privilege.sh and installation.sh); see their headers.
+# Installs common-bash on this host.
 
-VERSION="20261212160000"
+VERSION="20261212144233"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
 # script's own directory, the libraries from the root), since the copies in

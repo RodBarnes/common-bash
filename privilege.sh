@@ -3,28 +3,16 @@
 # shellcheck disable=SC2034
 # shellcheck source-path=SCRIPTDIR
 
-# Library for checking privileges and required commands.
-#
-# Loads: display.sh (showx), from this library's own directory.
-#
-# Functions:
-#   require_nonroot               fail if running as root
-#   require_root                  fail if not running as root
-#   require_commands <command>... fail if any named command is missing; names each one
-#
-# Return values:
-#   100  E_COMMON_PRIVILEGE   Run as root; run it as the user, without sudo
-#   101  E_COMMON_DEPENDENCY  A required command is missing; install it
-#   105  E_COMMON_ROOT        Not run as root; run it with sudo
+# Functions used by programs to check their privileges and the commands they need.
 
-COMMON_PRIVILEGE_VERSION="20261211115431"
+COMMON_PRIVILEGE_VERSION="20261212144233"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_PRIVILEGE=100
-E_COMMON_DEPENDENCY=101
-E_COMMON_ROOT=105
+E_COMMON_PRIVILEGE=100   # Run as root; run it as the user, without sudo
+E_COMMON_DEPENDENCY=101  # A required command is missing; install it
+E_COMMON_ROOT=105        # Not run as root; run it with sudo
 
 # Return E_COMMON_PRIVILEGE if running as root
 require_nonroot() {
