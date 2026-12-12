@@ -1,12 +1,12 @@
 # common-bash
 
-Bash libraries of functions used by other programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
+Liibraries of functions used by other bash programs.  Each library is installed once, into `/usr/local/lib/common-bash/`.
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
 ## Layout
 
-The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh` and `deploy.sh`.  The `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values) are sourced by `isntall.sh` and `deploy.sh`.
+The repo's root holds only the libraries, the files that get installed.  Helpers (not installed) are in `setup/` and intended to be run from a clone of the repo: `install.sh` and `deploy.sh`.  The `manifest.sh` (what is installed and deployed) and `exits.sh` (their exit values) are sourced by `install.sh` and `deploy.sh`.
 
 ## Installation
 
@@ -69,41 +69,84 @@ A function that fails prints a message to stderr and returns one of the values b
 
 ## display.sh
 
-Terminal color names (`NOCOLOR`, `GREEN`, `LTGREEN`, `BLUE`, `LTBLUE`, `BLACK`, `DKGRAY`, `RED`, `LTRED`, `ORANGE`, `YELLOW`, `PURPLE`, `LTPURPLE`, `CYAN`, `LTCYAN`, `LTGRAY`, `WHITE`) and these functions:
+Loads nothing.
 
-- `printx <text>`: print in color to stdout.
-- `readx <prompt> <variable>`: show the prompt in color on stderr and read the answer into the variable.
-- `show <text>...`, `showx <text>...`: print (plain or in color) to stderr, so the text is not part of a function's output.
-- `confirm <prompt>`: ask until the answer is `yes` or `no`; succeeds on yes, returns 1 on no.
-- `choose_item <prompt> <line>...`: show the lines numbered from 1, then `0) Cancel`, and ask until the answer is a listed number; prints the number chosen, or 0 for Cancel or when no answer can be read.
+Color constants for use in text: `NOCOLOR`, `GREEN`, `LTGREEN`, `BLUE`, `LTBLUE`, `BLACK`, `DKGRAY`, `RED`, `LTRED`, `ORANGE`, `YELLOW`, `PURPLE`, `LTPURPLE`, `CYAN`, `LTCYAN`, `LTGRAY`, `WHITE`.
 
-Loads nothing.  Returns no values in 100-119.
+None of these functions returns a value in 100-119.
+
+- `printx <text>`: prints the text in color to stdout.
+  - `<text>`: the text to print.
+- `show <text>...`: prints the text to stderr, so it is not part of a function's output.
+  - `<text>...`: the words to print, joined by spaces.
+- `showx <text>...`: as `show`, in color.
+  - `<text>...`: the words to print, joined by spaces.
+- `readx <prompt> <variable>`: shows the prompt in color on stderr and reads the answer.
+  - `<prompt>`: the text to show.
+  - `<variable>`: the name (not the value) of the variable to receive the answer.
+  - Returns non-zero if no answer can be read (e.g. end of input).
+- `confirm <prompt>`: asks until the answer is `yes` or `no`.
+  - `<prompt>`: the question; ` (yes/no) ` is added to it.
+  - Returns 0 on yes, 1 on no.
+- `choose_item <prompt> <line>...`: shows the lines numbered from 1, then `0) Cancel`, and asks until the answer is a listed number; prints that number, or 0 for Cancel or when no answer can be read.
+  - `<prompt>`: the text to show when asking.
+  - `<line>...`: the choices, one argument each.
 
 ## privilege.sh
 
-- `require_nonroot`: returns `E_COMMON_PRIVILEGE` if running as root.
-- `require_root`: returns `E_COMMON_ROOT` if not running as root.
-- `require_commands <command>...`: returns `E_COMMON_DEPENDENCY` if any named command is missing, naming each one.
-
 Loads `display.sh`.
+
+- `require_nonroot`: checks that the program is not running as root.
+  - Returns `E_COMMON_PRIVILEGE`.
+- `require_root`: checks that the program is running as root.
+  - Returns `E_COMMON_ROOT`.
+- `require_commands <command>...`: checks that each command can be found, naming each one that can't.
+  - `<command>...`: the command names.
+  - Returns `E_COMMON_DEPENDENCY`.
 
 ## device.sh
 
-- `mount_device_at_path <device> <mount> [<dir>]`: creates `<mount>` if needed, mounts `<device>` there and creates `<mount>/<dir>` if given and missing.  Returns `E_COMMON_DIRECTORY` or `E_COMMON_MOUNT`.  If `<dir>` can't be created, the device is left mounted for the caller's cleanup to unmount.
-- `unmount_device_at_path <path>`: unmounts `<path>` if it is mounted.  Returns `E_COMMON_UNMOUNT`.
-- `create_mount_point <prefix>`: creates a uniquely named directory `<prefix>.XXXXXX` and prints its path.  Returns `E_COMMON_DIRECTORY`.
-- `remove_mount_point <path>`: removes a mount point made by `create_mount_point` (it must be empty).  Returns `E_COMMON_DIRECTORY`.
-- `get_device <designator>`: prints the block device for a device path (`/dev/sdb6`), a device name (`sdb6`), a UUID, a PARTUUID or a LABEL, matched exactly.  Returns `E_COMMON_DEVICE`.
-- `mount_new_point <device> <prefix> [<dir>]`: creates a mount point `<prefix>.XXXXXX`, mounts `<device>` there (creating `<dir>` under it if given) and prints the mount point.  On failure nothing is left mounted or created.  Returns the value of `create_mount_point` or `mount_device_at_path`.
-- `release_mount_point <path>`: unmounts `<path>` if it is mounted and removes it; nothing is done for an empty path.  Returns the value of `unmount_device_at_path` or `remove_mount_point`.
-
 Loads `display.sh`.
+
+- `get_device <designator>`: prints the block device that matches the designator exactly.
+  - `<designator>`: a device path (`/dev/sdb6`), a device name (`sdb6`), a UUID, a PARTUUID or a LABEL.
+  - Returns `E_COMMON_DEVICE`.
+- `mount_new_point <device> <prefix> [<dir>]`: creates a uniquely named mount point, mounts the device there and prints the mount point's path.  On failure nothing is left mounted or created.
+  - `<device>`: the block device (e.g. from `get_device`).
+  - `<prefix>`: the path the mount point's name begins with (e.g. `/tmp/example`).
+  - `<dir>`: optional; a directory to create under the mount point if missing.
+  - Returns `E_COMMON_DIRECTORY` or `E_COMMON_MOUNT`.
+- `release_mount_point <path>`: unmounts the path if it is mounted and removes it; does nothing for an empty path.
+  - `<path>`: a mount point from `mount_new_point` or `create_mount_point`.
+  - Returns `E_COMMON_UNMOUNT` or `E_COMMON_DIRECTORY`.
+- `mount_device_at_path <device> <mount> [<dir>]`: mounts the device at the given path, creating it if needed.  If `<dir>` can't be created, the device is left mounted for the caller to unmount.
+  - `<device>`: the block device.
+  - `<mount>`: the mount point.
+  - `<dir>`: optional; a directory to create under the mount point if missing.
+  - Returns `E_COMMON_DIRECTORY` or `E_COMMON_MOUNT`.
+- `unmount_device_at_path <path>`: unmounts the path if it is mounted.
+  - `<path>`: the mount point.
+  - Returns `E_COMMON_UNMOUNT`.
+- `create_mount_point <prefix>`: creates a uniquely named, empty directory and prints its path.
+  - `<prefix>`: the path the directory's name begins with.
+  - Returns `E_COMMON_DIRECTORY`.
+- `remove_mount_point <path>`: removes a mount point made by `create_mount_point`.
+  - `<path>`: the mount point; it must be unmounted and empty.
+  - Returns `E_COMMON_DIRECTORY`.
 
 ## log.sh
 
-- `create_log <program> <name>`: creates (or empties) `/tmp/<program>_<name>.log` and prints its path.  Returns `E_COMMON_LOG`.
-- `follow_log <file>`: shows the file on the terminal as it grows (`tail -f`).  Call it directly, not in `$(...)`, so that `unfollow_log` can stop it.
-- `unfollow_log`: stops following the file, if it is followed.
+Loads `display.sh`.
+
+- `create_log <program> <name>`: creates (or empties) `/tmp/<program>_<name>.log` and prints its path.
+  - `<program>`: the program's name.
+  - `<name>`: a name for this run (e.g. a timestamp).
+  - Returns `E_COMMON_LOG`.
+- `follow_log <file>`: shows the file on the terminal as it grows, until `unfollow_log` is called.  Call it directly, not in `$(...)`.
+  - `<file>`: the log file.
+- `unfollow_log`: stops following the log file, if it is followed.
+
+### Example
 
 ```bash
 g_logfile=$(create_log "$(basename "$0")" "$name") || exit $?
@@ -112,11 +155,9 @@ follow_log "$g_logfile"
 unfollow_log
 ```
 
-Loads `display.sh`.
-
 ## manifest.sh
 
-A repository whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in it's `setup/install.sh` and `setup/deploy.sh`.
+A repository whose install/deploy uses `installation.sh` and `deployment.sh` stores its data in `setup/manifest.sh` and the steps in its `setup/install.sh` and `setup/deploy.sh`.
 
 The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.
 
@@ -124,14 +165,29 @@ This repo's own `install.sh` and `deploy.sh` employ the same model and can be us
 
 ## installation.sh
 
-Functions for a repository's installer (`setup/install.sh`).
+Functions for a repository's installer (`setup/install.sh`).  Loads `display.sh`.
 
-- `check_packages <package>...`: returns `E_COMMON_PACKAGE` if any package is not installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It only checks; it never installs.
-- `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode (or sets the mode on one that exists).  Returns `E_COMMON_INSTALL`.
-- `install_files <source dir> <dest dir> <mode> <keep|strip> <replace|preserve> <file>...`: installs each file from the source directory into the destination directory, owned by root, with the mode, creating missing leading directories.  `strip` removes `.sh` from the installed name; `keep` leaves it.  For a file already installed, `replace` skips a copy with the same content, mode and owner (`Unchanged <path>`) and installs over any other (`Installed <path>`); `preserve` never changes it, printing `Unchanged <path>` if its content is the same as the source's and `Kept modified <path>` if not (e.g. a configuration edited on the host).  A file not yet installed is installed (`Installed <path>`).  Returns `E_COMMON_ARGUMENT`, `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
-- `reload_systemd`: runs `systemctl daemon-reload`.  Returns `E_COMMON_INSTALL`.
+Requires `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reload_systemd`, which the caller checks with `require_commands`.
 
-Needs `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reload_systemd`; the caller checks for them with `require_commands`.
+- `check_packages <package>...`: checks that each package is installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It never installs.
+  - `<package>...`: the package names.
+  - Returns `E_COMMON_PACKAGE`.
+- `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode, or sets the mode on one that exists.
+  - `<mode>`: an octal mode (e.g. `755`).
+  - `<dir>...`: the directories.
+  - Returns `E_COMMON_INSTALL`.
+- `install_files <source dir> <dest dir> <mode> <naming> <existing> <file>...`: installs each file into the destination directory, owned by root, with the mode, and prints a line for each: `Installed <path>`, `Unchanged <path>` or `Kept modified <path>`.
+  - `<source dir>`: the directory the files are read from (e.g. the repository root).
+  - `<dest dir>`: the directory to install into; it need not exist.
+  - `<mode>`: an octal mode for the installed files (e.g. `644`).
+  - `<naming>`: `keep` to install under the same name, `strip` to remove `.sh` from the installed name.
+  - `<existing>`: what to do with a file already installed.  `replace`: install over it unless it is the same in content, mode and owner (`Unchanged`).  `preserve`: never change it; `Unchanged` if its content is the same as the source's, `Kept modified` if not (e.g. a configuration edited on the host).
+  - `<file>...`: the files, as paths relative to `<source dir>`.
+  - Returns `E_COMMON_ARGUMENT`, `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
+- `reload_systemd`: reloads systemd's unit files (`systemctl daemon-reload`).
+  - Returns `E_COMMON_INSTALL`.
+
+### Example
 
 ```bash
 require_nonroot || exit $?
@@ -141,21 +197,40 @@ install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING
 install_files "$g_repo_dir" "$PROG_DEST" "$PROG_MODE" "$PROG_NAMING" "$PROG_EXISTING" "${PROG_FILES[@]}" || exit $?
 ```
 
-Loads `display.sh`.
-
 ## deployment.sh
 
-Functions for a repository's deploy script (`setup/deploy.sh`).  The caller passes every directory; the library reads none of the caller's variables.
+Functions for a repository's deploy script (`setup/deploy.sh`).  Loads `display.sh`.
 
-- `make_staging`: creates a temporary directory and prints its path.  Returns `E_COMMON_STAGE`.
-- `stage_files <repo dir> <staging dir> <path>...`: copies each path, relative to the repository directory, into the staging directory at the same relative path.  A path may be a file or a directory (copied whole).  Returns `E_COMMON_STAGE` if a path is missing from the repository directory or can't be copied.
-- `open_connection <target> <control> <command>`: logs in to the target, runs the command there, and keeps the connection open at the socket `<control>` for the `ssh` and `scp` that follow (OpenSSH `ControlMaster`).  Login is first attempted assuming an ssh key in place.  If that fails, it falls back to standard ssh.  The connection closes itself 60 seconds after its last use if it is not closed.  Returns `E_COMMON_DEPLOY`.
-- `close_connection <target> <control>`: closes the shared connection.
-- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target under the same name, runs `setup/install.sh` in it there, and removes it.  The target is logged in to once, with `open_connection`; `scp` and the `ssh` that runs the install use that connection.  Returns `E_COMMON_DEPLOY`.
-- `deploy_targets <name> <staging dir> <target>...`: runs `deploy_target` for each target; a failure is reported and the next target goes on.  Returns `E_COMMON_DEPLOY`, after naming the failed targets, if any failed.
-- `remove_staging <dir>`: removes the temporary directory; nothing is done for an empty path.  For the caller's EXIT trap.
+Requires `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
 
-Needs `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller checks for `ssh` and `scp` with `require_commands`.
+- `make_staging`: creates a temporary directory and prints its path.
+  - Returns `E_COMMON_STAGE`.
+- `stage_files <repo dir> <staging dir> <path>...`: copies each path from the repository directory into the staging directory, at the same relative path.
+  - `<repo dir>`: the repository's root.
+  - `<staging dir>`: a directory under the one from `make_staging`, named for the directory to use in the user's home on each target (e.g. `$tmp/example-deploy`); it need not exist.  It must end up holding `setup/install.sh`.
+  - `<path>...`: files or directories (copied whole), relative to `<repo dir>`.
+  - Returns `E_COMMON_STAGE`.
+- `deploy_targets <name> <staging dir> <target>...`: runs `deploy_target` for each target, going on to the next after a failure, then names the targets that failed.
+  - `<name>`: the repository's name.
+  - `<staging dir>`: the directory filled by `stage_files`.
+  - `<target>...`: ssh destinations (`host`, `user@host`, or an ssh config alias).
+  - Returns `E_COMMON_DEPLOY` if any target failed.
+- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target under the same name, runs `setup/install.sh` in it there, and removes it.
+  - `<name>`: the repository's name.
+  - `<staging dir>`: the directory filled by `stage_files`.
+  - `<target>`: an ssh destination (`host`, `user@host`, or an ssh config alias).
+  - Returns `E_COMMON_DEPLOY`.
+- `open_connection <target> <control> <command>`: logs in to the target, runs the command there, and leaves the connection open for later `ssh` and `scp` commands that pass `-o ControlPath=<control>`.  If the target doesn't accept a key from this host, ssh asks for the password.
+  - `<target>`: an ssh destination.
+  - `<control>`: the socket path for the connection (an ssh `ControlPath`, e.g. `$tmp/ssh-%C`).
+  - `<command>`: the command to run on the target.
+  - Returns `E_COMMON_DEPLOY`.
+- `close_connection <target> <control>`: closes a connection made by `open_connection`, if it is open.
+  - `<target>`, `<control>`: as given to `open_connection`.
+- `remove_staging <dir>`: removes the temporary directory; does nothing for an empty path.  For the caller's EXIT trap.
+  - `<dir>`: the directory from `make_staging`.
+
+### Example
 
 ```bash
 g_tmp=$(make_staging) || exit $?
@@ -164,13 +239,11 @@ stage_files "$g_repo_dir" "$g_tmp/example-deploy" "${STAGE_FILES[@]}" || exit $?
 deploy_targets example "$g_tmp/example-deploy" "$@" || exit $?
 ```
 
-Loads `display.sh`.
-
 ## setup/install.sh
 
 Usage: `bash setup/install.sh [-h|--help] [-V|--version]`
 
-Installs the libraries as described above under Installation, using `installation.sh`.  A library already installed unchanged is skipped.  When run, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `installation.sh` from the repository root, since the installed copies may not exist yet.
+Installs the libraries as described above under Installation.  A library already installed unchanged is skipped.  Runs from a clone; no installed copy of common-bash is needed.
 
 Exit values: its own `10` bad argument and `11` a library can't be loaded from the repository, defined in `setup/exits.sh` (shared with `setup/deploy.sh`).  Values from 100 come from the libraries it loads (`privilege.sh`, `installation.sh`); see Return values above.
 
@@ -178,8 +251,8 @@ Exit values: its own `10` bad argument and `11` a library can't be loaded from t
 
 Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets, using `deployment.sh`.  This copies the files in `STAGE_FILES` in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, in the same layout, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  Each target is logged in to once per deployment: if the target accepts a key from this host, nothing is asked; if not, a message says so and ssh asks for the user's password on the target once.  On the target, sudo asks for the password.  A failure on one target is reported and deployment goes on to the next.
+Deploys common-bash to one or more targets.  This copies the files in `STAGE_FILES` in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  If a target doesn't accept a key from this host, ssh asks once for the user's password on the target; sudo on the target asks for its password.  A failure on one target is reported and deployment goes on to the next.  Runs from a clone; no installed copy of common-bash is needed.
 
-Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `deployment.sh` from the repository root, the same copies it deploys.
+Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.
 
 Exit values: `10` bad option or no target, `11` a library can't be loaded from the repository.  Values from 100 come from the libraries it loads (`privilege.sh`, `deployment.sh`); see Return values above.
