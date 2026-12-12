@@ -73,8 +73,9 @@ Each library holds its version as a timestamp in its own variable (`COMMON_DEPLO
 | 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, or systemd can't be reloaded |
 | 111 | `E_COMMON_STAGE` | deployment.sh | The files to deploy can't be staged on this host |
 | 112 | `E_COMMON_DEPLOY` | deployment.sh | The deployment failed on one or more targets |
+| 113 | `E_COMMON_ARGUMENT` | installation.sh | A function was given a bad argument (e.g. not `keep` or `strip`); correct the caller |
 
-113-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
+114-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
 ## display.sh
 
@@ -125,7 +126,7 @@ Loads `display.sh`.
 
 ## Setup manifest
 
-A repository that uses `installation.sh` and `deployment.sh` keeps its data in `setup/manifest.sh` and its steps in `setup/install.sh` and `setup/deploy.sh`.  The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.  The libraries know nothing of any repository: everything comes in as arguments.  common-bash's own `setup/` follows the same form.
+A repository that uses `installation.sh` and `deployment.sh` keeps its data in `setup/manifest.sh` and its steps in `setup/install.sh` and `setup/deploy.sh`.  The manifest holds only values: `NAME`, `STAGING`, `DIR_MODE`, `PACKAGES`, and for each category of file (e.g. `LIB`, `PROG`, `CONF`, `UNIT`) its `<CAT>_DEST`, `<CAT>_MODE`, `<CAT>_NAMING` (`keep` or `strip`), `<CAT>_EXISTING` (`replace` or `preserve`) and `<CAT>_FILES`; then `SETUP_FILES` and `STAGE_FILES` (every category's files and the setup files).  `setup/install.sh` passes each category to `install_files`; `setup/deploy.sh` stages `STAGE_FILES`.  The libraries know nothing of any repository: everything comes in as arguments.  common-bash's own `setup/` follows the same form.
 
 ## installation.sh
 
@@ -133,7 +134,7 @@ Functions for a repository's installer (`setup/install.sh`).  The caller passes 
 
 - `check_packages <package>...`: returns `E_COMMON_PACKAGE` if any package is not installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It only checks; it never installs.
 - `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode (or sets the mode on one that exists).  Returns `E_COMMON_INSTALL`.
-- `install_files <source dir> <dest dir> <mode> <keep|strip> <file>...`: installs each file from the source directory into the destination directory, owned by root, with the mode, creating missing leading directories.  `strip` removes `.sh` from the installed name; `keep` leaves it.  A file whose installed copy has the same content, mode and owner is skipped (`Unchanged <path>`); otherwise it prints `Installed <path>`.  Returns `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
+- `install_files <source dir> <dest dir> <mode> <keep|strip> <replace|preserve> <file>...`: installs each file from the source directory into the destination directory, owned by root, with the mode, creating missing leading directories.  `strip` removes `.sh` from the installed name; `keep` leaves it.  For a file already installed, `replace` skips a copy with the same content, mode and owner (`Unchanged <path>`) and installs over any other (`Installed <path>`); `preserve` never changes it, printing `Unchanged <path>` if its content is the same as the source's and `Kept modified <path>` if not (e.g. a configuration edited on the host).  A file not yet installed is installed (`Installed <path>`).  Returns `E_COMMON_ARGUMENT`, `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
 - `reload_systemd`: runs `systemctl daemon-reload`.  Returns `E_COMMON_INSTALL`.
 
 Needs `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reload_systemd`; the caller checks for them with `require_commands`.
@@ -142,8 +143,8 @@ Needs `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reloa
 require_nonroot || exit $?
 require_commands install sudo cmp stat dpkg-query || exit $?
 check_packages rsync jq || exit $?
-install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "${LIB_FILES[@]}" || exit $?
-install_files "$g_repo_dir" "$PROG_DEST" "$PROG_MODE" "$PROG_NAMING" "${PROG_FILES[@]}" || exit $?
+install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?
+install_files "$g_repo_dir" "$PROG_DEST" "$PROG_MODE" "$PROG_NAMING" "$PROG_EXISTING" "${PROG_FILES[@]}" || exit $?
 ```
 
 Loads `display.sh`.
@@ -177,7 +178,7 @@ Usage: `bash setup/install.sh [-h|--help] [-V|--version]`
 
 Installs the libraries as described above under Installation, using `installation.sh`.  A library already installed unchanged is skipped.  When run, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `installation.sh` from the repository root, since the installed copies may not exist yet.
 
-Exit values: its own `10` bad argument and `11` a library can't be loaded from the repository, defined in `setup/exits.sh` (shared with `setup/deploy.sh`); and the libraries' `100` run as root, `101` a required command (`install`, `sudo`, `cmp`, `stat`) is missing, `109` a library in `LIB_FILES` is missing from the repository root, `110` `install` failed.
+Exit values: its own `10` bad argument and `11` a library can't be loaded from the repository, defined in `setup/exits.sh` (shared with `setup/deploy.sh`).  Values from 100 come from the libraries it loads (`privilege.sh`, `installation.sh`); see Return values above.
 
 ## setup/deploy.sh
 
@@ -187,4 +188,4 @@ Deploys common-bash to one or more targets, using `deployment.sh`.  This copies 
 
 Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.  Only a clone of this repo is needed: like `setup/install.sh`, it loads `setup/exits.sh` and `setup/manifest.sh`, and `display.sh`, `privilege.sh` and `deployment.sh` from the repository root, the same copies it deploys.
 
-Exit values: `10` bad option or no target, `11` a library can't be loaded from the repository, `100` run as root, `101` `ssh` or `scp` is missing, `111` the files can't be staged, `112` the deployment failed on one or more targets.
+Exit values: `10` bad option or no target, `11` a library can't be loaded from the repository.  Values from 100 come from the libraries it loads (`privilege.sh`, `deployment.sh`); see Return values above.

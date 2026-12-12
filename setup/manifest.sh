@@ -7,6 +7,9 @@
 # installation.sh functions, and setup/deploy.sh, which stages STAGE_FILES.
 # A file is added to its category's list here; a new category also needs its
 # list added to STAGE_FILES and a line in setup/install.sh.
+# For each category: <CAT>_NAMING keep or strip (.sh removed); <CAT>_EXISTING
+# replace (an installed copy that differs is installed over) or preserve (an
+# installed copy is never changed, e.g. a configuration edited on the host).
 
 readonly NAME=common-bash
 readonly STAGING=common-bash-deploy   # directory in the user's home on each target
@@ -16,6 +19,7 @@ readonly DIR_MODE=755                 # mode of the directories install.sh creat
 readonly LIB_DEST=/usr/local/lib/common-bash
 readonly LIB_MODE=644
 readonly LIB_NAMING=keep
+readonly LIB_EXISTING=replace
 readonly -a LIB_FILES=(
   deployment.sh
   device.sh

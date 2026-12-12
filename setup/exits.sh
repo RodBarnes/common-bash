@@ -7,9 +7,8 @@
 # brings to a target) and are not installed.  A function
 # returns the value; its caller exits with it.
 #
-# The helpers also exit with the values of the libraries they load:
-# 100 and 101 from privilege.sh, 109 and 110 from installation.sh (install.sh),
-# 111 and 112 from deployment.sh (deploy.sh).
+# The helpers also exit with the values of this repository's libraries they
+# load (from 100); see those libraries' headers.
 
 E_ARGUMENT=10   # A bad option or argument, or no target; check the syntax (-h)
 E_FILE=11       # A file can't be loaded from the repository; written as a

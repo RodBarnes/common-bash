@@ -12,17 +12,13 @@
 # Run with bash (bash setup/install.sh), as the user; sudo is used only for
 # the install.
 #
-# Exit values (defined in exits.sh, privilege.sh and installation.sh):
+# Exit values (defined in exits.sh):
 #   10   E_ARGUMENT           A bad argument; check the syntax (-h)
 #   11   E_FILE               A file can't be loaded from the repository
-#   100  E_COMMON_PRIVILEGE   Run as root; run it as the user
-#   101  E_COMMON_DEPENDENCY  A required command (install, sudo, cmp, stat) is
-#                             missing
-#   109  E_COMMON_SOURCE      A library in LIB_FILES is missing from the
-#                             repository root
-#   110  E_COMMON_INSTALL     install failed for the directory or a library
+# Values from 100 come from this repository's libraries it loads
+# (privilege.sh and installation.sh); see their headers.
 
-VERSION="20261212140000"
+VERSION="20261212160000"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
 # script's own directory, the libraries from the root), since the copies in
@@ -84,4 +80,4 @@ require_nonroot || exit $?
 require_commands install sudo cmp stat || exit $?
 
 make_dirs "$DIR_MODE" "$LIB_DEST" || exit $?
-install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "${LIB_FILES[@]}" || exit $?
+install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?

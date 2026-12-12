@@ -14,13 +14,11 @@
 # the libraries are loaded from the repository root, the same copies it
 # deploys.
 #
-# Exit values (defined in exits.sh, privilege.sh and deployment.sh):
+# Exit values (defined in exits.sh):
 #   10   E_ARGUMENT           A bad option, or no target; check the syntax (-h)
 #   11   E_FILE               A file can't be loaded from the repository
-#   100  E_COMMON_PRIVILEGE   Run as root; run it as the user
-#   101  E_COMMON_DEPENDENCY  A required command (ssh, scp) is missing
-#   111  E_COMMON_STAGE       The files can't be staged on this host
-#   112  E_COMMON_DEPLOY      The deployment failed on one or more targets
+# Values from 100 come from this repository's libraries it loads
+# (privilege.sh and deployment.sh); see their headers.
 
 VERSION="20261212140000"
 
