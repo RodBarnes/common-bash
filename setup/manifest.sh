@@ -4,7 +4,7 @@
 
 # What common-bash installs and deploys, where and how.
 
-readonly NAME=common-bash
+readonly NAME=common-bash             # name of the repo
 readonly STAGING=common-bash-deploy   # directory in the user's home on each target
 readonly DIR_MODE=755                 # mode of the directories install.sh creates
 
