@@ -4,6 +4,8 @@ Libraries of functions used by other bash programs.  Each library is installed o
 
 The constants defined here are values these libraries' functions return (100-119), so that a caller can tell what failed.  All callers should refrain from using constants in that range to avoid conflicts.
 
+How the parts fit together, and the decisions behind them, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ### Version
 Each script has a variable (VERSION or similar) that serves to record the version of the script and is set by the pre-commit hook from the [git-hooks](https://www.github.com/RodBarnes/git-hooks) repository.  Programs display the value with the `-V|--version` option.
 
@@ -44,7 +46,7 @@ for lib in display privilege; do
 done
 ```
 
-A library loads the other libraries it needs from its own directory, and fails to load if one of them is missing.
+A library loads the other libraries it needs itself, and fails to load if one of them is missing.
 
 ### Return values
 A function that fails prints a message to stderr and returns one of the values below:
@@ -161,7 +163,7 @@ Requires `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `re
   - `<dir>...`: the directories.
   - Returns `E_COMMON_INSTALL`.
 - `install_files <source dir> <dest dir> <mode> <naming> <existing> <file>...`: installs each file into the destination directory, owned by root, with the mode, and prints a line for each: `Installed <path>`, `Unchanged <path>` or `Kept modified <path>`.
-  - `<source dir>`: the directory the files are read from (e.g. the repository root).
+  - `<source dir>`: the directory the files are read from (e.g. the repository's `src/`).
   - `<dest dir>`: the directory to install into; it need not exist.
   - `<mode>`: an octal mode for the installed files (e.g. `644`).
   - `<naming>`: `keep` to install under the same name, `strip` to remove `.sh` from the installed name.
@@ -216,7 +218,7 @@ Exit values: its own `10` bad argument and `11` a library can't be loaded from t
 
 Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets.  This copies the files in `STAGE_FILES` in `setup/manifest.sh` (the libraries in `LIB_FILES`, and `setup/install.sh`, `setup/exits.sh` and `setup/manifest.sh` in `SETUP_FILES`) to `~/common-bash-deploy` on each target, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  If a target doesn't accept a key from this host, ssh asks once for the user's password on the target; sudo on the target asks for its password.  A failure on one target is reported and deployment goes on to the next.  Runs from a clone; no installed copy of common-bash is needed.
+Deploys common-bash to one or more targets.  This copies the files the install needs to `~/common-bash-deploy` on each target, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  If a target doesn't accept a key from this host, ssh asks once for the user's password on the target; sudo on the target asks for its password.  A failure on one target is reported and deployment goes on to the next.  Runs from a clone; no installed copy of common-bash is needed.
 
 Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.
 

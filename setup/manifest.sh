@@ -10,9 +10,11 @@
 readonly NAME=common-bash             # the repository's name, shown in messages
 readonly STAGING=common-bash-deploy   # directory deploy.sh creates in the user's
                                       # home on each target
+readonly SOURCE=src                   # directory in the repository of every
+                                      # installed file
 readonly DIR_MODE=755                 # mode of the directories install.sh creates
 
-# One category of installed files: the libraries, from the repository root,
+# One category of installed files: the libraries, listed relative to SOURCE and
 # installed under their own names.  Each category has these five values under
 # its own prefix (e.g. BIN_ for programs) and an install_files line in
 # setup/install.sh.
@@ -40,10 +42,10 @@ readonly -a SETUP_FILES=(
   setup/manifest.sh
 )
 
-# Everything deploy.sh stages: every file installed, and the setup files.  A
-# new category needs its list added here and a line in setup/install.sh.
+# Everything deploy.sh stages: the directory of installed files, whole, and
+# the setup files.  A new category needs a line in setup/install.sh.
 # deploy.sh copies only these to the target.
 readonly -a STAGE_FILES=(
-  "${LIB_FILES[@]}"
+  "$SOURCE"
   "${SETUP_FILES[@]}"
 )

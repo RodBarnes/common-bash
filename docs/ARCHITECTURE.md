@@ -1,0 +1,162 @@
+# Architecture
+
+How the parts of common-bash fit together. Purpose, use and the function reference are in the [README](../README.md); building another repository's install and deploy on these libraries is in [install-deploy.md](install-deploy.md).
+
+## Repository
+
+- `src/`: the libraries, flat. Everything in it is installed.
+- `setup/`: `install.sh`, `deploy.sh`, and what they load: `exits.sh` (their exit values) and `manifest.sh`. None of it is installed.
+- `setup/manifest.sh` is the single source for what is installed: it lists every file by category, with the category's destination, mode, naming and existing-copy policy. Nothing is inferred from the tree or from file names. There is one category, `LIB_`.
+
+## The libraries
+
+| Library in `src/` | Holds | Loads |
+|---|---|---|
+| `display.sh` | color names, messages, questions and the selection menu | nothing |
+| `privilege.sh` | the checks for root, for not root, and for required commands | `display.sh` |
+| `device.sh` | finding a block device, mounting and unmounting it | `display.sh` |
+| `log.sh` | creating a log file and following it on the terminal | `display.sh` |
+| `installation.sh` | the work of a repository's `setup/install.sh` | `display.sh` |
+| `deployment.sh` | the work of a repository's `setup/deploy.sh` | `display.sh` |
+
+They are installed in `/usr/local/lib/common-bash/`, mode 644, and are loaded, never run.
+
+### How a library finds the others
+
+A library loads `display.sh` from the directory it is in itself, taken from `BASH_SOURCE`. The libraries in use therefore always come from one directory, whether that is the installed one, a clone or a staged copy, and the program that loads them names the directory once. If `display.sh` can't be loaded, loading the library fails.
+
+A program that loads several libraries loads `display.sh` several times. This is harmless: loading a library only defines names, and none of them is read-only.
+
+### Names
+
+A library shares one set of names with the program that loads it. Its constants for return values begin with `E_COMMON_` and its version is in `COMMON_<LIBRARY>_VERSION`, so that they don't replace the program's own `E_` constants or `VERSION`. The color names and the functions have no prefix.
+
+The functions get what they need as arguments and don't read the program's variables. One value is kept between calls: `log.sh` holds the process ID of the `tail` started by `follow_log`, for `unfollow_log` to stop. That is why `follow_log` can't be called in `$(...)`, where the value would be lost with the subshell.
+
+### Privileges
+
+The functions run with the privileges of the caller and use `sudo` only for single commands: `mount`, `umount` and creating a directory in `device.sh`; `install` and `systemctl daemon-reload` in `installation.sh`. `create_mount_point` and `remove_mount_point` don't use it, so the caller must be able to write where the mount point is made.
+
+## Standard output and standard error
+
+Standard output is for a function's result, so that a caller can take it with `$(...)`. Failure messages and questions go to standard error, so that they can't become part of a result.
+
+| To standard output | To standard error |
+|---|---|
+| a result: a device, a mount point, a log file or temporary directory path, the number chosen in a menu | every failure message (`showx`) |
+| text the caller prints with `printx` | text the caller prints with `show` or `showx` |
+| the progress of an install or a deploy (`Installed`, `Unchanged`, `Deploying`) | prompts (`readx`) and the lines of a menu |
+| the log, while `follow_log` shows it | the notice that a target may ask for a password |
+
+A function that prints progress has no result to return this way.
+
+## Return values
+
+A function never ends the program. On failure it prints a message and returns a value that tells what kind of failure it was; the caller decides what to do, usually `|| exit $?`.
+
+The values are 100-119, a range reserved for these libraries. Each is defined once, as a constant in the library that returns it; the README has the table. When a function fails because of another function in the libraries, it passes that value on. There is one exception: `deploy_target` does not pass on the exit value of the target's `setup/install.sh`. It shows the value in a message and returns `E_COMMON_DEPLOY`.
+
+Two functions answer instead of failing: `confirm` returns 1 for "no", and `choose_item` prints 0 for Cancel.
+
+The setup scripts are a context of their own, with their values in `setup/exits.sh`. Values from 100 are passed on unchanged. `E_FILE` is also written as a literal where `exits.sh` is loaded, since it is needed when that file can't be.
+
+## Install
+
+`setup/install.sh` runs as the user on the host and stops if run as root. It makes these calls, and stops at the first that fails:
+
+1. `require_commands` checks for the commands the install uses.
+2. `make_dirs` creates `/usr/local/lib/common-bash`, or sets its owner and mode if it exists.
+3. `install_files` installs the files of the category from `src/`.
+
+`install_files` looks at each file on its own. With `replace`, a file whose installed copy has the same content, mode and owner is left alone, and any other is installed over. With `preserve`, a file that is already installed is never changed; the function only reports whether it differs. The naming and policy arguments are checked before any file is touched, since a misspelled `preserve` would otherwise overwrite a file it was meant to keep. common-bash itself uses only `replace`.
+
+`installation.sh` has two more functions, for repositories that need them. `check_packages` names every missing package and never installs one; a package that was removed but left its configuration files counts as missing. `reload_systemd` has systemd read its unit files again.
+
+Nothing is removed: a library that is no longer in the manifest stays on the host.
+
+## Deploy
+
+`setup/deploy.sh` runs as the user, from a clone, and installs on one or more targets over ssh.
+
+1. **Staging.** `make_staging` creates a temporary directory, and `stage_files` copies the paths in `STAGE_FILES` into a directory in it, at the same relative paths: `src/` whole, and the setup files the install needs. The staged copy is a small clone, so `setup/install.sh` runs in it as it would in the repository.
+2. **Each target.** `deploy_targets` calls `deploy_target` for one target after another. A failure on one is reported, and the next is tried; the failed ones are named at the end.
+3. **Cleanup.** The script's EXIT trap calls `remove_staging`. The trap is in the script and not in the library, since only a program decides how it ends.
+
+For each target, `deploy_target`:
+
+1. logs in with `open_connection`, and in the same step removes a staged copy left by an interrupted deploy;
+2. copies the staged directory into the user's home with `scp`;
+3. runs `setup/install.sh` in it, on a terminal so that `sudo` can ask for its password, then removes the directory and keeps the install's exit value;
+4. closes the connection.
+
+If the copy fails, what was copied stays on the target until the next deploy removes it.
+
+`setup/install.sh` is fixed, not an argument: a repository that deploys with this library must have its installer there.
+
+### One login per target
+
+The three steps above use one ssh connection. `open_connection` makes it an OpenSSH control master, with its socket in the temporary directory, and `scp` and the second `ssh` go through that socket.
+
+The first attempt is made with `BatchMode`, so ssh asks nothing. If it fails, a message says that a password may be asked for, and ssh is run again and asks for it itself. The error of the first attempt is not shown: a refused key is expected there, and any other cause, such as an unreachable target, is reported by the second attempt. If the script is interrupted, the connection closes by itself 60 seconds after its last use.
+
+## Why the setup scripts load from the clone
+
+A program loads the libraries from `/usr/local/lib/common-bash`. This repository's own `setup/install.sh` and `setup/deploy.sh` load them from `src/` beside them. This repository is the source of the libraries: on a new host there is no installed copy to load, and an installed copy can be older than the one about to be installed. A deploy therefore needs only a clone on the host it runs on, and on the target the install uses the staged `src/`.
+
+## Decisions
+
+### 2026-12-09: Keep the libraries in a repository of their own, installed once per host
+
+**Context:** The same functions are needed by programs in more than one repository. The alternatives were a copy in each repository, symlinks to one shared file, and a git submodule. A symlink that is not committed is missing from a fresh clone, and one that is committed depends on where the clones are; a submodule adds steps to every clone and update.
+
+**Decision:** Keep the functions in one repository with its own installer. Install them once on each host, into `/usr/local/lib/common-bash/`. Programs load libraries by path, so the directory keeps the file names apart from those of other repositories, and the names need no prefix.
+
+**Consequences:** There is one copy to maintain and one on each host. A repository that uses the libraries requires them and does not install them. Given up: independence of the repositories; a change here reaches every program that loads the libraries, so the behavior of an existing function changes only as a planned migration.
+
+### 2026-12-09: Reserve return values 100-119 for the libraries
+
+**Context:** A caller needs to know which kind of failure a function had, and usually exits with the value it got. Each repository defines its own exit values, and a value from the libraries that is also one of the program's own would have two meanings.
+
+**Decision:** The libraries' functions return values in 100-119, each defined in the library that returns it. The range was chosen as a safe one, to avoid conflicts now and in the future: programs use lower values for their own, and bash uses 126 and above.
+
+**Consequences:** A program can pass a value on unchanged, and it still says what failed. Given up: numbers a program can choose freely, and more than 20 kinds of failure in the libraries.
+
+### 2026-12-11: Check for packages, never install them
+
+**Context:** Some repositories need packages from the distribution (apt) on the host. An installer can install the missing ones, or stop and name them.
+
+**Decision:** An installer checks whether the required packages are installed, and does not install them. `check_packages` names every missing one and returns a failure. Installing them is left to the user who ran the install.
+
+**Consequences:** An install adds only its own files to a host. Given up: installing on a new host in one step; missing packages have to be installed first.
+
+### 2026-12-12: Share the install and deploy functions, with a manifest in each repository
+
+**Context:** Each repository had its own copy of the install and deploy code, nearly the same in all. Some staged files by pattern and installed them from a list, so a file could be staged and not installed. One generic installer, driven by a JSON file in each repository, was the alternative. JSON would make `jq` a requirement on every host, and a sourced program that reads options and exits would break the rule that functions return.
+
+**Decision:** Put the work in functions, in `installation.sh` and `deployment.sh`. Each repository keeps short `setup/install.sh` and `setup/deploy.sh` scripts that call them, and a `setup/manifest.sh`, in bash, that holds the data for both.
+
+**Consequences:** A file is listed once, and is then both deployed and installed. A fix to the shared work is made in one place. Given up: a single installer; every repository still has its own option handling, help text and sequence of calls.
+
+### 2026-12-12: Make replace or preserve a required argument of install_files
+
+**Context:** An installed file may be one that is edited on the host, such as a configuration, which an install must not overwrite. A second function for such files would have repeated nearly all of the first.
+
+**Decision:** `install_files` takes `replace` or `preserve` as an argument, and accepts nothing else. It has no default, since bash can't have one for an argument that is followed by a list of any length.
+
+**Consequences:** Every call says what happens to an existing file, and a misspelled policy stops the install. Given up: a shorter call for the usual case. Callers written for the earlier arguments had to change.
+
+### 2026-12-12: Log in to each target once, and leave the password to ssh
+
+**Context:** A deploy made three ssh connections to each target. A target that did not accept a key asked for the password three times, without saying why. Giving the password to ssh with `sshpass` or `SSH_ASKPASS` would mean holding it in a variable, the environment or a file.
+
+**Decision:** Make one connection for each target and share it. Try a key first; if that fails, say so and let ssh ask. The scripts never handle the password.
+
+**Consequences:** ssh asks for the login password once, and only when the key is refused; `sudo` on the target still asks for its own. Given up: a single attempt for each target; one that can't be reached is tried twice.
+
+### 2026-12-26: Keep everything installed in a flat src/, listed in the manifest
+
+**Context:** The libraries were in the root, beside the documentation. A tree that mirrors the install paths was the alternative.
+
+**Decision:** Put every installed file in `src/`, with no subdirectories, and let `setup/manifest.sh` alone say where each goes.
+
+**Consequences:** A destination is recorded in one place, together with the mode, naming and existing-copy policy that a tree can't express. A deploy copies `src/` whole, so a new category needs no change to the staging list. Given up: seeing a file's destination from its location.

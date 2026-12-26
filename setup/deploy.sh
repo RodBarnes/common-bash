@@ -17,10 +17,13 @@ if ! source "$g_setup_dir/manifest.sh"; then
   echo "Unable to load manifest.sh from $g_setup_dir." >&2
   exit "$E_FILE"
 fi
+
+# The directory the libraries are loaded from
+g_source_dir="$g_repo_dir/$SOURCE"
 for lib in display privilege deployment; do
   # shellcheck source=/dev/null
-  if ! source "$g_repo_dir/$lib.sh"; then
-    echo "Unable to load $lib.sh from $g_repo_dir." >&2
+  if ! source "$g_source_dir/$lib.sh"; then
+    echo "Unable to load $lib.sh from $g_source_dir." >&2
     exit "$E_FILE"
   fi
 done
@@ -36,7 +39,7 @@ show_syntax() {
 }
 
 # Removes the temporary directory; the EXIT trap.
-# shellcheck disable=SC2317  # invoked by the trap, not directly
+# shellcheck disable=SC2317,SC2329  # invoked by the trap, not directly
 cleanup() {
   remove_staging "$g_tmp"
 }

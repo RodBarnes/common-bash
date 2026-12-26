@@ -6,7 +6,7 @@
 VERSION="20261212144233"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
-# script's own directory, the libraries from the root), since the copies in
+# script's own directory, the libraries from SOURCE), since the copies in
 # /usr/local/lib/common-bash may not be installed yet.
 g_setup_dir=$(dirname "$(readlink -f "$0")")
 g_repo_dir=$(dirname "$g_setup_dir")
@@ -20,10 +20,14 @@ if ! source "$g_setup_dir/manifest.sh"; then
   echo "Unable to load manifest.sh from $g_setup_dir." >&2
   exit "$E_FILE"
 fi
+
+# The directory the libraries are loaded from and every installed file is taken
+# from
+g_source_dir="$g_repo_dir/$SOURCE"
 for lib in display privilege installation; do
   # shellcheck source=/dev/null
-  if ! source "$g_repo_dir/$lib.sh"; then
-    echo "Unable to load $lib.sh from $g_repo_dir." >&2
+  if ! source "$g_source_dir/$lib.sh"; then
+    echo "Unable to load $lib.sh from $g_source_dir." >&2
     exit "$E_FILE"
   fi
 done
@@ -32,7 +36,7 @@ show_syntax() {
   echo "Install the common-bash libraries on this host"
   echo "Syntax: bash setup/$(basename "$0") [-h|--help] [-V|--version]"
   echo "Where:  Installs ${LIB_FILES[*]}"
-  echo "        from $g_repo_dir into $LIB_DEST, mode $LIB_MODE, owned by root."
+  echo "        from $g_source_dir into $LIB_DEST, mode $LIB_MODE, owned by root."
   echo "        [-h|--help] shows this help."
   echo "        [-V|--version] shows the version."
 }
@@ -65,4 +69,4 @@ require_nonroot || exit $?
 require_commands install sudo cmp stat || exit $?
 
 make_dirs "$DIR_MODE" "$LIB_DEST" || exit $?
-install_files "$g_repo_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?
+install_files "$g_source_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?

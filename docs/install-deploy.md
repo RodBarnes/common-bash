@@ -10,7 +10,7 @@ A repository keeps three files in `setup/`:
 - `install.sh`: the steps to install the files on the host it runs on.
 - `deploy.sh`: the steps to copy the files to other hosts (targets) and run `install.sh` on each.
 
-A file added to the repository is installed and deployed by adding it to the manifest which is sourced by the install and deploy scripts.
+Every file the repository installs is in `src/`, with no subdirectories.  A file added there is installed and deployed by adding it to the manifest which is sourced by the install and deploy scripts.
 
 The common-bash repo must be installed on the host where `deploy.sh` is run and on each target, since both scripts load it from `/usr/local/lib/common-bash`.  Each script checks that the libraries it loads are installed and stops with the repository's own dependency exit value if they are not.
 
@@ -19,7 +19,7 @@ The common-bash repo must be installed on the host where `deploy.sh` is run and 
 Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest.sh` from this repository into the new repository's `setup/`, then change them as follows.
 
 1. `manifest.sh`: replace the values with the repository's own (see manifest.sh below).
-2. `install.sh` and `deploy.sh`, the library loading: While this repository loads its libraries from its own clone (`$g_repo_dir`) -- since it is the source repo for these scripts -- a respository that consumes the functions must load them from the installed copy of common-bash.  In each script, replace the `for lib in ...` loop that follows the loading of `manifest.sh` with the block below, and remove the comment in `install.sh` that says everything is loaded from the repository.  In `deploy.sh`, the list is `display privilege deployment`.
+2. `install.sh` and `deploy.sh`, the library loading: While this repository loads its libraries from its own clone (`$g_source_dir`) -- since it is the source repo for these scripts -- a respository that consumes the functions must load them from the installed copy of common-bash.  In each script, replace the `for lib in ...` loop that follows the loading of `manifest.sh` with the block below.  In `install.sh`, keep the `g_source_dir` line above the loop, since the files are installed from there, but correct its comment, and remove the comment that says everything is loaded from the repository.  In `deploy.sh`, remove the `g_source_dir` line and its comment, since only the loop uses it; the list is `display privilege deployment`.
 
    ```bash
    COMMON_LIB="${COMMON_LIB:-/usr/local/lib/common-bash}"
@@ -48,6 +48,7 @@ Values for the repository:
 
 - `NAME`: the repository's name, shown in messages.
 - `STAGING`: the name of the directory `deploy.sh` creates in the user's home on each target (e.g. `example-deploy`).
+- `SOURCE`: the directory in the repository that holds every installed file (`src`).
 - `DIR_MODE`: the octal mode `make_dirs` gives the directories `install.sh` creates (e.g. `755`).
 
 Values for each category of installed files.  A category is a set of files installed the same way; files that differ in any of the first four values below belong in separate categories (e.g. `LIB_` for libraries, `BIN_` for programs, `CONF_` for configuration kept with `preserve`).  Each value is named with the category's prefix:
@@ -56,24 +57,25 @@ Values for each category of installed files.  A category is a set of files insta
 - `<PREFIX>_MODE`: the octal mode of the installed files (e.g. `644` for libraries, `755` for programs).
 - `<PREFIX>_NAMING`: `keep` to install under the same name, or `strip` to remove `.sh` from the installed name.
 - `<PREFIX>_EXISTING`: `replace` or `preserve` (see `install_files` in the README).
-- `<PREFIX>_FILES`: an array of the files, as paths relative to the repository root.
+- `<PREFIX>_FILES`: an array of the files, as paths relative to `src/` (`SOURCE`).
 
 Each category needs its directory in the `make_dirs` call and its own line in `setup/install.sh`:
 
 ```bash
-install_files "$g_repo_dir" "$BIN_DEST" "$BIN_MODE" "$BIN_NAMING" "$BIN_EXISTING" "${BIN_FILES[@]}" || exit $?
+install_files "$g_source_dir" "$BIN_DEST" "$BIN_MODE" "$BIN_NAMING" "$BIN_EXISTING" "${BIN_FILES[@]}" || exit $?
 ```
 
 Values for deployment:
 
 - `SETUP_FILES`: an array of the setup files the install needs on the target: `setup/install.sh` (which `deploy_target` runs), `setup/manifest.sh`, and every other file under `setup/` that `install.sh` loads (e.g. `setup/exits.sh`).
-- `STAGE_FILES`: an array of every category's `_FILES` and `SETUP_FILES`.  `deploy.sh` copies only these to the target; a file left out is missing there and `install.sh` fails with `E_COMMON_SOURCE`.
+- `STAGE_FILES`: an array of `"$SOURCE"`, which is copied whole, and `SETUP_FILES`.  `deploy.sh` copies only these to the target; without `"$SOURCE"` the installed files are missing there and `install.sh` fails with `E_COMMON_SOURCE`.
 
 An example for a repository that installs a library and two programs:
 
 ```bash
 readonly NAME=example
 readonly STAGING=example-deploy
+readonly SOURCE=src
 readonly DIR_MODE=755
 
 readonly LIB_DEST=/usr/local/lib/example
@@ -100,8 +102,7 @@ readonly -a SETUP_FILES=(
 )
 
 readonly -a STAGE_FILES=(
-  "${LIB_FILES[@]}"
-  "${BIN_FILES[@]}"
+  "$SOURCE"
   "${SETUP_FILES[@]}"
 )
 ```
