@@ -37,6 +37,7 @@ Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest
    - `make_dirs` takes every category's `_DEST`, and each category gets its own `install_files` line;
    - add `check_packages` if the repository needs packages;
    - add `reload_systemd`, and `systemctl` to `require_commands`, if it installs systemd units;
+   - add the steps under Python programs below if it installs any;
    - change the `show_syntax` text to describe what it installs.
 5. `deploy.sh`: nothing beyond item 2; everything else comes from the manifest.
 
@@ -55,7 +56,7 @@ Values for each category of installed files.  A category is a set of files insta
 
 - `<PREFIX>_DEST`: the directory the files are installed into.
 - `<PREFIX>_MODE`: the octal mode of the installed files (e.g. `644` for libraries, `755` for programs).
-- `<PREFIX>_NAMING`: `keep` to install under the same name, or `strip` to remove `.sh` from the installed name.
+- `<PREFIX>_NAMING`: `keep` to install under the same name, `strip` to remove `.sh` or `.py` from the installed name, or `hyphen` to do the same and change each `_` in the file's name to `-`.
 - `<PREFIX>_EXISTING`: `replace` or `preserve` (see `install_files` in the README).
 - `<PREFIX>_FILES`: an array of the files, as paths relative to `src/` (`SOURCE`).
 
@@ -106,3 +107,65 @@ readonly -a STAGE_FILES=(
   "${SETUP_FILES[@]}"
 )
 ```
+
+## Python programs
+
+A repository with Python programs uses the same three files in `setup/`, with the additions below.  Its libraries are an ordinary category, installed with `keep`.  Its programs are installed from prepared copies, which load the libraries from `LIB_DEST`; `prepare_python_programs` in the README says what a program must contain.
+
+In `manifest.sh`, add the package, the interpreter and the oldest version that runs the programs, and list the programs with their `.py` names:
+
+```bash
+readonly -a PACKAGES=(
+  python3
+)
+readonly PYTHON=/usr/bin/python3
+readonly PYTHON_VERSION=3.12
+
+readonly BIN_DEST=/usr/local/bin
+readonly BIN_MODE=755
+readonly BIN_NAMING=hyphen     # example_backup.py is installed as example-backup
+readonly BIN_EXISTING=replace
+readonly -a BIN_FILES=(
+  example_backup.py
+)
+```
+
+In `exits.sh`, define a value for a working directory that can't be created (`E_PREPARE` below).
+
+In `install.sh`:
+
+1. Add `dpkg-query`, `grep`, `mktemp` and `sed` to `require_commands`.
+2. Before the main part, add the function that removes the working directory:
+
+   ```bash
+   g_work_dir=""  # holds the prepared programs; removed by clean_up
+
+   # Remove the working directory when the script ends
+   clean_up() {
+     if [[ -n "$g_work_dir" ]]; then
+       rm -rf "$g_work_dir"
+     fi
+   }
+   ```
+
+3. After `require_commands`, make the checks and prepare the programs, before anything is installed:
+
+   ```bash
+   check_packages "${PACKAGES[@]}" || exit $?
+   check_python "$PYTHON" "$PYTHON_VERSION" || exit $?
+
+   trap clean_up EXIT
+   if ! g_work_dir=$(mktemp -d); then
+     showx "Unable to create a working directory."
+     exit "$E_PREPARE"
+   fi
+   prepare_python_programs "$g_source_dir" "$g_work_dir" "$LIB_DEST" "${BIN_FILES[@]}" || exit $?
+   ```
+
+4. Install the programs from the working directory, after the libraries:
+
+   ```bash
+   install_files "$g_work_dir" "$BIN_DEST" "$BIN_MODE" "$BIN_NAMING" "$BIN_EXISTING" "${BIN_FILES[@]}" || exit $?
+   ```
+
+`deploy.sh` needs no change: the programs are prepared on each target, by its own `install.sh`.

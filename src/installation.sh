@@ -5,18 +5,21 @@
 
 # Functions used by a repository's setup/install.sh to install its files on a host.
 
-COMMON_INSTALLATION_VERSION="20261212144233"
+COMMON_INSTALLATION_VERSION="20261226132822"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
 
-E_COMMON_PACKAGE=108   # A required package is not installed; install it
+E_COMMON_PACKAGE=108   # A required package is not installed, or is too old;
+                       # install or upgrade it
 E_COMMON_SOURCE=109    # A file to install is missing from the source
-                       # directory; check the repository
-E_COMMON_INSTALL=110   # A directory or file can't be installed, or systemd
-                       # can't be reloaded; see the message before it
-E_COMMON_ARGUMENT=113  # A function was given a bad argument (e.g. not keep
-                       # or strip); correct the caller
+                       # directory, or is a Python program without exactly one
+                       # "import sys" line; check the repository
+E_COMMON_INSTALL=110   # A directory or file can't be installed, a program's
+                       # copy can't be written, or systemd can't be reloaded;
+                       # see the message before it
+E_COMMON_ARGUMENT=113  # A function was given a bad argument (e.g. not keep,
+                       # strip or hyphen); correct the caller
 
 # Return E_COMMON_PACKAGE if any of the named packages is not installed;
 # names every missing one.  A package removed with its configuration files
@@ -38,6 +41,53 @@ check_packages() {
   fi
 }
 
+# Return E_COMMON_PACKAGE if the Python at $1 can't be run or is older than
+# version $2 (e.g. 3.12 or 3.12.1).
+check_python() {
+  local python
+  local oldest
+
+  python="$1"
+  oldest="$2"
+  if ! "$python" -c 'import sys; sys.exit(sys.version_info[:3] < tuple(map(int, sys.argv[1].split("."))))' "$oldest"; then
+    showx "$python is older than version $oldest, or can't be run."
+    return "$E_COMMON_PACKAGE"
+  fi
+}
+
+# Write a copy of each Python program named after $3 from directory $1 into
+# directory $2, under the same name, with a line after its "import sys" that
+# puts directory $3 first in the path it loads its libraries from.  The caller
+# creates $2, passes it to install_files as the source directory, and removes
+# it.
+# Returns E_COMMON_SOURCE if a file is missing from $1 or does not have exactly
+# one line "import sys", or E_COMMON_INSTALL if a copy can't be written.
+prepare_python_programs() {
+  local source_dir
+  local work_dir
+  local library_dir
+  local file
+
+  source_dir="$1"
+  work_dir="$2"
+  library_dir="$3"
+  shift 3
+  for file in "$@"; do
+    if [[ ! -f "$source_dir/$file" ]]; then
+      showx "Unable to find $file in $source_dir."
+      return "$E_COMMON_SOURCE"
+    fi
+    if [[ "$(grep -cx 'import sys' "$source_dir/$file")" != 1 ]]; then
+      showx "Expected exactly one line 'import sys' in $source_dir/$file."
+      return "$E_COMMON_SOURCE"
+    fi
+    if ! sed "s|^import sys\$|&\nsys.path.insert(0, \"$library_dir\")|" "$source_dir/$file" > "$work_dir/$file"; then
+      showx "Unable to write $work_dir/$file."
+      return "$E_COMMON_INSTALL"
+    fi
+  done
+}
+
 # Create each directory, owned by root, with mode $1 (or set the mode on one
 # that exists).
 # Returns E_COMMON_INSTALL if one can't be created.
@@ -56,15 +106,21 @@ make_dirs() {
 }
 
 # Install each file named after $5 from directory $1 into directory $2, owned
-# by root, with mode $3.  With $4 = strip, .sh is removed from the installed
-# name; with keep, the name is unchanged.  $5 says what to do with a file that
-# is already installed:
+# by root, with mode $3.  $4 says how the installed file is named:
+#   keep      the name is unchanged
+#   strip     .sh or .py is removed from the name
+#   hyphen    as strip, and each _ in the file's name (not in a directory in
+#             its path) becomes -
+# $5 says what to do with a file that is already installed:
 #   replace   a copy with the same content, mode and owner is skipped
 #             ("Unchanged"); any other is installed over ("Installed")
 #   preserve  it is never changed: "Unchanged" if its content is the same as
 #             the source's, "Kept modified" if not
 # A file not yet installed is installed ("Installed"), creating missing
 # leading directories of $2 (install -D).
+# A file is written beside its place as <name>.new and then renamed, so that a
+# program started meanwhile finds the old file or the new one, never a missing
+# or partial one.
 # Returns E_COMMON_ARGUMENT if $4 or $5 is not one of its values,
 # E_COMMON_SOURCE if a file is missing from $1, or E_COMMON_INSTALL if one
 # can't be installed.
@@ -75,6 +131,7 @@ install_files() {
   local naming
   local existing
   local file
+  local name
   local target
 
   source_dir="$1"
@@ -83,8 +140,8 @@ install_files() {
   naming="$4"
   existing="$5"
   shift 5
-  if [[ "$naming" != keep && "$naming" != strip ]]; then
-    showx "install_files: the naming '$naming' is not keep or strip."
+  if [[ "$naming" != keep && "$naming" != strip && "$naming" != hyphen ]]; then
+    showx "install_files: the naming '$naming' is not keep, strip or hyphen."
     return "$E_COMMON_ARGUMENT"
   fi
   if [[ "$existing" != replace && "$existing" != preserve ]]; then
@@ -96,10 +153,15 @@ install_files() {
       showx "Unable to find $file in $source_dir."
       return "$E_COMMON_SOURCE"
     fi
-    target="$dest_dir/$file"
-    if [[ "$naming" == strip ]]; then
-      target="$dest_dir/${file%.sh}"
+    name="${file##*/}"
+    target="$dest_dir/${file%"$name"}"
+    if [[ "$naming" != keep && ( "$name" == *.sh || "$name" == *.py ) ]]; then
+      name="${name%.*}"
     fi
+    if [[ "$naming" == hyphen ]]; then
+      name="${name//_/-}"
+    fi
+    target+="$name"
     if [[ "$existing" == preserve && -e "$target" ]]; then
       if cmp -s "$source_dir/$file" "$target"; then
         echo "Unchanged $target"
@@ -113,7 +175,9 @@ install_files() {
       echo "Unchanged $target"
       continue
     fi
-    if ! sudo install -D -m "$mode" -o root -g root "$source_dir/$file" "$target"; then
+    if ! sudo install -D -T -m "$mode" -o root -g root "$source_dir/$file" "$target.new" \
+        || ! sudo mv -fT "$target.new" "$target"; then
+      sudo rm -f "$target.new"
       showx "Unable to install $file as $target."
       return "$E_COMMON_INSTALL"
     fi

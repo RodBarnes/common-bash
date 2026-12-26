@@ -20,7 +20,8 @@ readonly DIR_MODE=755                 # mode of the directories install.sh creat
 # setup/install.sh.
 readonly LIB_DEST=/usr/local/lib/common-bash
 readonly LIB_MODE=644
-readonly LIB_NAMING=keep        # keep or strip (.sh removed from the name)
+readonly LIB_NAMING=keep        # keep, strip (.sh or .py removed from the name)
+                                # or hyphen (as strip, and each _ becomes -)
 readonly LIB_EXISTING=replace   # replace (an installed copy that differs is
                                 # installed over) or preserve (an installed copy
                                 # is never changed, e.g. a configuration edited

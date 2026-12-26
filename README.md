@@ -61,12 +61,12 @@ A function that fails prints a message to stderr and returns one of the values b
 | 105 | `E_COMMON_ROOT` | privilege.sh | Not run as root; run it with sudo |
 | 106 | `E_COMMON_DEVICE` | device.sh | No block device matches the designator |
 | 107 | `E_COMMON_LOG` | log.sh | The log file can't be created |
-| 108 | `E_COMMON_PACKAGE` | installation.sh | A required package is not installed; install it |
-| 109 | `E_COMMON_SOURCE` | installation.sh | A file to install is missing from the source directory |
-| 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, or systemd can't be reloaded |
+| 108 | `E_COMMON_PACKAGE` | installation.sh | A required package is not installed, or is too old; install or upgrade it |
+| 109 | `E_COMMON_SOURCE` | installation.sh | A file to install is missing from the source directory, or is a Python program without exactly one `import sys` line |
+| 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, a program's copy can't be written, or systemd can't be reloaded |
 | 111 | `E_COMMON_STAGE` | deployment.sh | The files to deploy can't be staged on this host |
 | 112 | `E_COMMON_DEPLOY` | deployment.sh | The deployment failed on one or more targets |
-| 113 | `E_COMMON_ARGUMENT` | installation.sh | A function was given a bad argument (e.g. not `keep` or `strip`); correct the caller |
+| 113 | `E_COMMON_ARGUMENT` | installation.sh | A function was given a bad argument (e.g. not `keep`, `strip` or `hyphen`); correct the caller |
 
 114-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
@@ -153,11 +153,21 @@ Loads `display.sh`.
 
 Functions for a repository's installer (`setup/install.sh`).  Loads `display.sh`.
 
-Requires `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `reload_systemd`, which the caller checks with `require_commands`.
+Requires `sudo`, `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packages`; `grep` and `sed` for `prepare_python_programs`; and `systemctl` for `reload_systemd`.  The caller checks for the ones it needs with `require_commands`.
 
 - `check_packages <package>...`: checks that each package is installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It never installs.
   - `<package>...`: the package names.
   - Returns `E_COMMON_PACKAGE`.
+- `check_python <python> <oldest version>`: checks that the Python can be run and is not older than the version.
+  - `<python>`: the interpreter's path (e.g. `/usr/bin/python3`).
+  - `<oldest version>`: the oldest version accepted, as numbers separated by periods (e.g. `3.12` or `3.12.1`).
+  - Returns `E_COMMON_PACKAGE`.
+- `prepare_python_programs <source dir> <work dir> <library dir> <file>...`: writes a copy of each Python program into the work directory, under the same name, that loads its libraries from the library directory.
+  - `<source dir>`: the directory the programs are read from (e.g. the repository's `src/`).
+  - `<work dir>`: an existing directory, not `<source dir>`, that the caller creates and removes (e.g. with `mktemp -d`); pass it to `install_files` as its `<source dir>`.
+  - `<library dir>`: the directory the repository's Python libraries are installed in (e.g. `/usr/local/lib/example`).
+  - `<file>...`: the programs, as file names in `<source dir>`.  Each must have exactly one line that is `import sys` and nothing else, before the imports of the repository's own libraries.
+  - Returns `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.
 - `make_dirs <mode> <dir>...`: creates each directory, owned by root, with the mode, or sets the mode on one that exists.
   - `<mode>`: an octal mode (e.g. `755`).
   - `<dir>...`: the directories.
@@ -166,7 +176,7 @@ Requires `sudo`, `install`, `cmp`, `stat`, `dpkg-query`, and `systemctl` for `re
   - `<source dir>`: the directory the files are read from (e.g. the repository's `src/`).
   - `<dest dir>`: the directory to install into; it need not exist.
   - `<mode>`: an octal mode for the installed files (e.g. `644`).
-  - `<naming>`: `keep` to install under the same name, `strip` to remove `.sh` from the installed name.
+  - `<naming>`: `keep` to install under the same name, `strip` to remove `.sh` or `.py` from the installed name, `hyphen` to do the same and change each `_` in the file's name to `-` (`example_backup.py` is installed as `example-backup`).
   - `<existing>`: what to do with a file already installed.  `replace`: install over it unless it is the same in content, mode and owner (`Unchanged`).  `preserve`: never change it; `Unchanged` if its content is the same as the source's, `Kept modified` if not (e.g. a configuration edited on the host).
   - `<file>...`: the files, as paths relative to `<source dir>`.
   - Returns `E_COMMON_ARGUMENT`, `E_COMMON_SOURCE` or `E_COMMON_INSTALL`.

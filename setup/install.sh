@@ -3,7 +3,7 @@
 
 # Installs common-bash on this host.
 
-VERSION="20261212144233"
+VERSION="20261226132822"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
 # script's own directory, the libraries from SOURCE), since the copies in
@@ -66,7 +66,7 @@ if (( $# > 0 )); then
 fi
 
 require_nonroot || exit $?
-require_commands install sudo cmp stat || exit $?
+require_commands install mv rm sudo cmp stat || exit $?
 
 make_dirs "$DIR_MODE" "$LIB_DEST" || exit $?
 install_files "$g_source_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?

@@ -35,7 +35,7 @@ The functions get what they need as arguments and don't read the program's varia
 
 ### Privileges
 
-The functions run with the privileges of the caller and use `sudo` only for single commands: `mount`, `umount` and creating a directory in `device.sh`; `install` and `systemctl daemon-reload` in `installation.sh`. `create_mount_point` and `remove_mount_point` don't use it, so the caller must be able to write where the mount point is made.
+The functions run with the privileges of the caller and use `sudo` only for single commands: `mount`, `umount` and creating a directory in `device.sh`; `install`, `mv`, `rm` and `systemctl daemon-reload` in `installation.sh`. `create_mount_point` and `remove_mount_point` don't use it, so the caller must be able to write where the mount point is made.
 
 ## Standard output and standard error
 
@@ -68,9 +68,11 @@ The setup scripts are a context of their own, with their values in `setup/exits.
 2. `make_dirs` creates `/usr/local/lib/common-bash`, or sets its owner and mode if it exists.
 3. `install_files` installs the files of the category from `src/`.
 
-`install_files` looks at each file on its own. With `replace`, a file whose installed copy has the same content, mode and owner is left alone, and any other is installed over. With `preserve`, a file that is already installed is never changed; the function only reports whether it differs. The naming and policy arguments are checked before any file is touched, since a misspelled `preserve` would otherwise overwrite a file it was meant to keep. common-bash itself uses only `replace`.
+`install_files` looks at each file on its own. With `replace`, a file whose installed copy has the same content, mode and owner is left alone, and any other is installed over. With `preserve`, a file that is already installed is never changed; the function only reports whether it differs. A file is installed as `<name>.new` beside its place and then renamed over it; if either step fails, the `.new` file is removed. The naming and policy arguments are checked before any file is touched, since a misspelled `preserve` would otherwise overwrite a file it was meant to keep. common-bash itself uses only `replace`.
 
-`installation.sh` has two more functions, for repositories that need them. `check_packages` names every missing package and never installs one; a package that was removed but left its configuration files counts as missing. `reload_systemd` has systemd read its unit files again.
+`installation.sh` has more functions, for repositories that need them. `check_packages` names every missing package and never installs one; a package that was removed but left its configuration files counts as missing. `reload_systemd` has systemd read its unit files again.
+
+Two are for repositories with Python programs. `check_python` checks that the interpreter runs and is not too old. `prepare_python_programs` makes the copies that are installed: a program in the clone finds its libraries beside it, but an installed one doesn't, so its copy gets a line that adds the library directory to `sys.path`. The copies are written to a temporary directory of the caller, and `install_files` installs them from there. It compares the copy, not the source, with the installed program, so an unchanged program is still left alone.
 
 Nothing is removed: a library that is no longer in the manifest stays on the host.
 
@@ -160,3 +162,19 @@ A program loads the libraries from `/usr/local/lib/common-bash`. This repository
 **Decision:** Put every installed file in `src/`, with no subdirectories, and let `setup/manifest.sh` alone say where each goes.
 
 **Consequences:** A destination is recorded in one place, together with the mode, naming and existing-copy policy that a tree can't express. A deploy copies `src/` whole, so a new category needs no change to the staging list. Given up: seeing a file's destination from its location.
+
+### 2026-12-26: Rename an installed file into place
+
+**Context:** `install` removes the existing file and then writes the new one. A program started by a timer at that moment could find its file, or a library it loads, missing or partly written.
+
+**Decision:** `install_files` installs each file under a temporary name beside its place, `<name>.new`, and renames it over the target. A rename within a directory replaces the file in one step.
+
+**Consequences:** A program finds the old file or the new one. This holds for each file, not for the set: a program started during an install can still load a new library beside an old one. An interrupted install can leave a `.new` file, which the next install of that file replaces. Given up: installing a file with a single command.
+
+### 2026-12-26: Keep the steps for Python programs in installation.sh
+
+**Context:** Repositories with Python programs use the same bash install and deploy as the others, and need two more steps: checking the version of Python, and preparing the installed copy of each program. More than one repository needs them. A library of their own was the alternative.
+
+**Decision:** Put both functions in `installation.sh`. They are installation steps, and they fail in kinds that library already has values for.
+
+**Consequences:** An installer loads the same libraries whatever language its programs are in, and no return values are added. Given up: a library free of any one language; every installer loads the two functions, used or not.
