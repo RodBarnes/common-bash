@@ -1,6 +1,6 @@
 # Install and deploy with common-bash
 
-How to include an `setup/install.sh` and `setup/deploy.sh` for another repository based upon the `installation.sh` and `deployment.sh` libraries.  The functions themselves are described in the [README](../README.md).  This repository's own `setup/install.sh`, `setup/deploy.sh` and `setup/manifest.sh` follow this model and can be copied as a starting point.
+How to include a `setup/install.sh` and `setup/deploy.sh` for another repository based upon the `installation.sh` and `deployment.sh` libraries.  The functions themselves are described in the [README](../README.md).  This repository's own `setup/install.sh`, `setup/deploy.sh` and `setup/manifest.sh` follow this model and can be copied as a starting point.
 
 ## The model
 
@@ -19,7 +19,7 @@ The common-bash repo must be installed on the host where `deploy.sh` is run and 
 Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest.sh` from this repository into the new repository's `setup/`, then change them as follows.
 
 1. `manifest.sh`: replace the values with the repository's own (see manifest.sh below).
-2. `install.sh` and `deploy.sh`, the library loading: While this repository loads its libraries from its own clone (`$g_source_dir`) -- since it is the source repo for these scripts -- a respository that consumes the functions must load them from the installed copy of common-bash.  In each script, replace the `for lib in ...` loop that follows the loading of `manifest.sh` with the block below.  In `install.sh`, keep the `g_source_dir` line above the loop, since the files are installed from there, but correct its comment, and remove the comment that says everything is loaded from the repository.  In `deploy.sh`, remove the `g_source_dir` line and its comment, since only the loop uses it; the list is `display privilege deployment`.
+2. `install.sh` and `deploy.sh`, the library loading: While this repository loads its libraries from its own clone (`$g_source_dir`) -- since it is the source repo for these scripts -- a repository that consumes the functions must load them from the installed copy of common-bash.  In each script, replace the `for lib in ...` loop that follows the loading of `manifest.sh` with the block below.  In `install.sh`, keep the `g_source_dir` line above the loop, since the files are installed from there, but correct its comment, and remove the comment that says everything is loaded from the repository.  In `deploy.sh`, remove the `g_source_dir` line and its comment, since only the loop uses it; the list is `display privilege deployment`.
 
    ```bash
    COMMON_LIB="${COMMON_LIB:-/usr/local/lib/common-bash}"
@@ -32,7 +32,12 @@ Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest
    done
    ```
 
-3. `exits.sh`: define the repository's own exit values, including `E_DEPENDENCY` used above.  The `E_FILE` literal written in each script's loader must match the value of `E_FILE` in `exits.sh`.
+3. `exits.sh`: define the repository's own exit values, including `E_DEPENDENCY` used above.  The `E_FILE` literal written in each script's loader must match the value of `E_FILE` in `exits.sh`.  The copied file does not have `E_DEPENDENCY`; add it, with a number the repository does not already use:
+
+   ```bash
+   E_DEPENDENCY=12 # The common-bash libraries can't be loaded; install common-bash
+   ```
+
 4. `install.sh`:
    - `make_dirs` takes every category's `_DEST`, and each category gets its own `install_files` line;
    - add `check_packages` if the repository needs packages;
