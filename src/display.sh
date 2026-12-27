@@ -4,7 +4,7 @@
 
 # Functions used by programs to display text in color and ask for input.
 
-COMMON_DISPLAY_VERSION="20261212144233"
+COMMON_DISPLAY_VERSION="20261226232605"
 
 # Names for terminal color codes for use with printx & readx
 
@@ -85,7 +85,7 @@ choose_item() {
       echo 0
       return 0
     fi
-    if [[ "$answer" =~ ^[0-9]+$ ]]; then
+    if [[ "$answer" =~ ^[0-9]{1,9}$ ]]; then
       answer=$((10#$answer))
       if (( answer <= ${#lines[@]} )); then
         echo "$answer"
