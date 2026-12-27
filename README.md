@@ -14,7 +14,7 @@ Each script has a variable (VERSION or similar) that serves to record the versio
 From the root of a clone of this repo:
 
 ```bash
-bash setup/install.sh
+sudo bash setup/install.sh
 ```
 
 This installs each library listed in `LIB_FILES` (in `setup/manifest.sh`) into `/usr/local/lib/common-bash/` (created, mode 755, if needed), owned by root, mode 644, with its name unchanged.  Use the install/deploy again to distribute after changes.  Additional libraries need to be added to `LIB_FILES` for it to be included in the install/deploy.
@@ -25,7 +25,7 @@ To install on other hosts, from the root of a clone of this repo:
 bash setup/deploy.sh <target> [<target>...]
 ```
 
-This copies the files to each target (using the ssh connection of the user) and runs `setup/install.sh` there (see setup/deploy.sh below).
+This copies the files to each target (using the ssh connection of the user) and runs `setup/install.sh` there with `sudo` (see setup/deploy.sh below).
 
 ### Using the libraries
 
@@ -153,7 +153,9 @@ Loads `display.sh`.
 
 Functions for a repository's installer (`setup/install.sh`).  Loads `display.sh`.
 
-Requires `sudo`, `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packages`; `grep` and `sed` for `prepare_python_programs`; and `systemctl` for `reload_systemd`.  The caller checks for the ones it needs with `require_commands`.
+`make_dirs`, `install_files` and `reload_systemd` must be run as root; the caller checks that once, with `require_root`.
+
+Requires `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packages`; `grep` and `sed` for `prepare_python_programs`; and `systemctl` for `reload_systemd`.  The caller checks for the ones it needs with `require_commands`.
 
 - `check_packages <package>...`: checks that each package is installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It never installs.
   - `<package>...`: the package names.
@@ -201,7 +203,7 @@ Requires `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller c
   - `<staging dir>`: the directory filled by `stage_files`.
   - `<target>...`: ssh destinations (`host`, `user@host`, or an ssh config alias).
   - Returns `E_COMMON_DEPLOY` if any target failed.
-- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target under the same name, runs `setup/install.sh` in it there, and removes it.
+- `deploy_target <name> <staging dir> <target>`: copies the staging directory into the user's home on the target under the same name, runs `setup/install.sh` in it there with `sudo`, and removes it.
   - `<name>`: the repository's name.
   - `<staging dir>`: the directory filled by `stage_files`.
   - `<target>`: an ssh destination (`host`, `user@host`, or an ssh config alias).
@@ -218,7 +220,7 @@ Requires `mktemp`, `cp`, `ssh` and `scp` on the host where it runs; the caller c
 
 ## setup/install.sh
 
-Usage: `bash setup/install.sh [-h|--help] [-V|--version]`
+Usage: `sudo bash setup/install.sh [-h|--help] [-V|--version]`
 
 Installs the libraries as described above under Installation.  A library already installed unchanged is skipped.  Runs from a clone; no installed copy of common-bash is needed.
 
@@ -228,7 +230,7 @@ Exit values: its own `10` bad argument and `11` a library can't be loaded from t
 
 Usage: `bash setup/deploy.sh [-h|--help] [-V|--version] <target> [<target>...]`
 
-Deploys common-bash to one or more targets.  This copies the files the install needs to `~/common-bash-deploy` on each target, runs `setup/install.sh` there, and removes the directory.  The ssh user is the one ssh's own configuration gives.  If a target doesn't accept a key from this host, ssh asks once for the user's password on the target; sudo on the target asks for its password.  A failure on one target is reported and deployment goes on to the next.  Runs from a clone; no installed copy of common-bash is needed.
+Deploys common-bash to one or more targets.  This copies the files the install needs to `~/common-bash-deploy` on each target, runs `setup/install.sh` there with `sudo`, and removes the directory.  The ssh user is the one ssh's own configuration gives.  If a target doesn't accept a key from this host, ssh asks once for the user's password on the target; sudo on the target asks for its password.  A failure on one target is reported and deployment goes on to the next.  Runs from a clone; no installed copy of common-bash is needed.
 
 Requires `ssh` and `scp` on the host where it is run, and `sudo` on each target.
 

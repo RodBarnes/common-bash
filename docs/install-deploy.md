@@ -7,8 +7,8 @@ How to include an `setup/install.sh` and `setup/deploy.sh` for another repositor
 A repository keeps three files in `setup/`:
 
 - `manifest.sh`: the data; what the repository installs, where, and how.
-- `install.sh`: the steps to install the files on the host it runs on.
-- `deploy.sh`: the steps to copy the files to other hosts (targets) and run `install.sh` on each.
+- `install.sh`: the steps to install the files on the host it runs on.  It requires root (`require_root`) and is run with `sudo`; the steps in it don't use `sudo`.
+- `deploy.sh`: the steps to copy the files to other hosts (targets) and run `install.sh` on each with `sudo`.  It is run as the user.
 
 Every file the repository installs is in `src/`, with no subdirectories.  A file added there is installed and deployed by adding it to the manifest which is sourced by the install and deploy scripts.
 

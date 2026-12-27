@@ -6,7 +6,7 @@
 # Functions used by a repository's setup/deploy.sh to distribute its contents to
 # targets.
 
-COMMON_DEPLOYMENT_VERSION="20261212144233"
+COMMON_DEPLOYMENT_VERSION="20261226223656"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
@@ -96,7 +96,8 @@ close_connection() {
 }
 
 # Deploy repository $1 to target $3: copy staging directory $2 into the
-# user's home on the target, run setup/install.sh in it there, and remove it.
+# user's home on the target, run setup/install.sh in it there with sudo, and
+# remove it.
 # The target is logged in to once (open_connection); scp and the ssh that
 # runs the install use that connection.
 # Returns E_COMMON_DEPLOY if the target can't be reached, the copy fails or
@@ -122,7 +123,7 @@ deploy_target() {
     showx "Unable to copy the files to $target."
     return "$E_COMMON_DEPLOY"
   fi
-  command="cd $remote && bash setup/install.sh"
+  command="cd $remote && sudo bash setup/install.sh"
   command+="; rc=\$?; cd && rm -rf $remote; exit \$rc"
   # shellcheck disable=SC2029  # $command is expanded here on purpose
   ssh -o "ControlPath=$control" -t "$target" "$command"

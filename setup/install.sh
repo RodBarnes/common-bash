@@ -3,7 +3,7 @@
 
 # Installs common-bash on this host.
 
-VERSION="20261226132822"
+VERSION="20261226223656"
 
 # Everything is loaded from the repository (exits.sh and manifest.sh from this
 # script's own directory, the libraries from SOURCE), since the copies in
@@ -34,7 +34,7 @@ done
 
 show_syntax() {
   echo "Install the common-bash libraries on this host"
-  echo "Syntax: bash setup/$(basename "$0") [-h|--help] [-V|--version]"
+  echo "Syntax: sudo bash setup/$(basename "$0") [-h|--help] [-V|--version]"
   echo "Where:  Installs ${LIB_FILES[*]}"
   echo "        from $g_source_dir into $LIB_DEST, mode $LIB_MODE, owned by root."
   echo "        [-h|--help] shows this help."
@@ -65,8 +65,8 @@ if (( $# > 0 )); then
   exit "$E_ARGUMENT"
 fi
 
-require_nonroot || exit $?
-require_commands install mv rm sudo cmp stat || exit $?
+require_root || exit $?
+require_commands install mv rm cmp stat || exit $?
 
 make_dirs "$DIR_MODE" "$LIB_DEST" || exit $?
 install_files "$g_source_dir" "$LIB_DEST" "$LIB_MODE" "$LIB_NAMING" "$LIB_EXISTING" "${LIB_FILES[@]}" || exit $?

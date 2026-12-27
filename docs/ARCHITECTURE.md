@@ -35,7 +35,7 @@ The functions get what they need as arguments and don't read the program's varia
 
 ### Privileges
 
-The functions run with the privileges of the caller and use `sudo` only for single commands: `mount`, `umount` and creating a directory in `device.sh`; `install`, `mv`, `rm` and `systemctl daemon-reload` in `installation.sh`. `create_mount_point` and `remove_mount_point` don't use it, so the caller must be able to write where the mount point is made.
+The functions run with the privileges of the caller. `device.sh` uses `sudo` for single commands: `mount`, `umount` and creating a directory. `make_dirs`, `install_files` and `reload_systemd` in `installation.sh` don't use it and must be run as root; the installer checks that once, at its start. `deploy_target` in `deployment.sh` runs the installer on the target with `sudo`. `create_mount_point` and `remove_mount_point` don't use it, so the caller must be able to write where the mount point is made.
 
 ## Standard output and standard error
 
@@ -62,11 +62,12 @@ The setup scripts are a context of their own, with their values in `setup/exits.
 
 ## Install
 
-`setup/install.sh` runs as the user on the host and stops if run as root. It makes these calls, and stops at the first that fails:
+`setup/install.sh` runs as root on the host. It makes these calls, and stops at the first that fails:
 
-1. `require_commands` checks for the commands the install uses.
-2. `make_dirs` creates `/usr/local/lib/common-bash`, or sets its owner and mode if it exists.
-3. `install_files` installs the files of the category from `src/`.
+1. `require_root` checks that it runs as root.
+2. `require_commands` checks for the commands the install uses.
+3. `make_dirs` creates `/usr/local/lib/common-bash`, or sets its owner and mode if it exists.
+4. `install_files` installs the files of the category from `src/`.
 
 `install_files` looks at each file on its own. With `replace`, a file whose installed copy has the same content, mode and owner is left alone, and any other is installed over. With `preserve`, a file that is already installed is never changed; the function only reports whether it differs. A file is installed as `<name>.new` beside its place and then renamed over it; if either step fails, the `.new` file is removed. The naming and policy arguments are checked before any file is touched, since a misspelled `preserve` would otherwise overwrite a file it was meant to keep. common-bash itself uses only `replace`.
 
@@ -88,7 +89,7 @@ For each target, `deploy_target`:
 
 1. logs in with `open_connection`, and in the same step removes a staged copy left by an interrupted deploy;
 2. copies the staged directory into the user's home with `scp`;
-3. runs `setup/install.sh` in it, on a terminal so that `sudo` can ask for its password, then removes the directory and keeps the install's exit value;
+3. runs `setup/install.sh` in it with `sudo`, on a terminal so that `sudo` can ask for its password, then removes the directory and keeps the install's exit value;
 4. closes the connection.
 
 If the copy fails, what was copied stays on the target until the next deploy removes it.
@@ -178,3 +179,11 @@ A program loads the libraries from `/usr/local/lib/common-bash`. This repository
 **Decision:** Put both functions in `installation.sh`. They are installation steps, and they fail in kinds that library already has values for.
 
 **Consequences:** An installer loads the same libraries whatever language its programs are in, and no return values are added. Given up: a library free of any one language; every installer loads the two functions, used or not.
+
+### 2026-12-26: Require root for an install
+
+**Context:** The installers ran as the user, and `install_files` used `sudo` for each write but not for the checks before it. Where the user could not search the destination directory, an existing file looked missing, and `preserve` installed over a file edited on the host. Using `sudo` for the checks as well was the alternative; nearly every step of an install would then be elevated one by one.
+
+**Decision:** An installer requires root from its start. The functions that install don't use `sudo` and don't check for root; the caller does, once, as it does for the commands it needs. `deploy_target` runs the installer with `sudo`. `setup/deploy.sh` still runs as the user, whose ssh keys and configuration it needs.
+
+**Consequences:** The checks and the writes are made by the same user, so a file that exists is seen. An installer that runs as the user has to be converted before it is used with these functions. Files that belong to a user need an installer of their own, run as that user. Given up: elevating only the steps that need it.

@@ -5,7 +5,7 @@
 
 # Functions used by a repository's setup/install.sh to install its files on a host.
 
-COMMON_INSTALLATION_VERSION="20261226132822"
+COMMON_INSTALLATION_VERSION="20261226223656"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
@@ -89,7 +89,7 @@ prepare_python_programs() {
 }
 
 # Create each directory, owned by root, with mode $1 (or set the mode on one
-# that exists).
+# that exists).  Must be run as root; the caller checks that (require_root).
 # Returns E_COMMON_INSTALL if one can't be created.
 make_dirs() {
   local mode
@@ -98,7 +98,7 @@ make_dirs() {
   mode="$1"
   shift
   for dir in "$@"; do
-    if ! sudo install -d -m "$mode" -o root -g root "$dir"; then
+    if ! install -d -m "$mode" -o root -g root "$dir"; then
       showx "Unable to create $dir."
       return "$E_COMMON_INSTALL"
     fi
@@ -121,6 +121,7 @@ make_dirs() {
 # A file is written beside its place as <name>.new and then renamed, so that a
 # program started meanwhile finds the old file or the new one, never a missing
 # or partial one.
+# Must be run as root; the caller checks that (require_root).
 # Returns E_COMMON_ARGUMENT if $4 or $5 is not one of its values,
 # E_COMMON_SOURCE if a file is missing from $1, or E_COMMON_INSTALL if one
 # can't be installed.
@@ -175,9 +176,9 @@ install_files() {
       echo "Unchanged $target"
       continue
     fi
-    if ! sudo install -D -T -m "$mode" -o root -g root "$source_dir/$file" "$target.new" \
-        || ! sudo mv -fT "$target.new" "$target"; then
-      sudo rm -f "$target.new"
+    if ! install -D -T -m "$mode" -o root -g root "$source_dir/$file" "$target.new" \
+        || ! mv -fT "$target.new" "$target"; then
+      rm -f "$target.new"
       showx "Unable to install $file as $target."
       return "$E_COMMON_INSTALL"
     fi
@@ -185,10 +186,11 @@ install_files() {
   done
 }
 
-# Reload systemd's unit files.
+# Reload systemd's unit files.  Must be run as root; the caller checks that
+# (require_root).
 # Returns E_COMMON_INSTALL if systemctl daemon-reload fails.
 reload_systemd() {
-  if ! sudo systemctl daemon-reload; then
+  if ! systemctl daemon-reload; then
     showx "Unable to reload systemd (systemctl daemon-reload)."
     return "$E_COMMON_INSTALL"
   fi
