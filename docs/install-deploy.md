@@ -43,6 +43,7 @@ Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest
    - add `check_packages` if the repository needs packages;
    - add `reload_systemd`, and `systemctl` to `require_commands`, if it installs systemd units;
    - add the steps under Python programs below if it installs any;
+   - add the steps under Settings and templates below if what it installs depends on the host;
    - change the `show_syntax` text to describe what it installs.
 5. `deploy.sh`: nothing beyond item 2; everything else comes from the manifest.
 
@@ -112,6 +113,54 @@ readonly -a STAGE_FILES=(
   "${SETUP_FILES[@]}"
 )
 ```
+
+## Settings and templates
+
+A repository whose installed files depend on the host (e.g. a user name or a directory in a systemd unit) keeps those values in a settings file on the host, and the files that use them as templates in `src/`, with `@KEY@` where a value goes.
+
+In `manifest.sh`, list the settings file in a category with `preserve`, so that an install never changes what was set on the host, and the templates in a category of their own.  In the settings file in `src/`, leave a required setting without a default empty (`KEY=`); the first install asks for it.
+
+In `install.sh`:
+
+1. Add `cp`, `hostname` and `mktemp` to `require_commands`, and a working directory with its EXIT trap, as under Python programs below.
+2. Declare the arrays, and a function that checks a value.  `check_setting` here is an example; each repository has its own rules:
+
+   ```bash
+   readonly -a REQUIRED_SETTINGS=(EXAMPLE_USER)
+   declare -rA SETTING_DESCRIPTIONS=(
+     [EXAMPLE_USER]="the user the service runs as"
+   )
+   declare -A g_config
+
+   # Check value $2 for setting $1.  Returns E_ARGUMENT if it is not valid.
+   check_setting() {
+     if [[ "$1" == EXAMPLE_USER ]] && ! id -u "$2" > /dev/null 2>&1; then
+       showx "There is no user '$2'."
+       return "$E_ARGUMENT"
+     fi
+   }
+   ```
+
+3. Install the settings file with its `install_files` line, then read it, ask for what is missing, and check every value, since one may have been edited in the file:
+
+   ```bash
+   read_config "$CONFIG" g_config || exit $?
+   ask_settings "$CONFIG" g_config SETTING_DESCRIPTIONS check_setting "${REQUIRED_SETTINGS[@]}" || exit $?
+   for key in "${REQUIRED_SETTINGS[@]}"; do
+     check_setting "$key" "${g_config[$key]}" || exit $?
+   done
+   ```
+
+4. Fill in each template into the working directory, and install from there:
+
+   ```bash
+   for name in "${UNIT_FILES[@]}"; do
+     fill_template "$g_source_dir/$name" g_config > "$g_work_dir/$name" || exit $?
+   done
+   install_files "$g_work_dir" "$UNIT_DEST" "$UNIT_MODE" "$UNIT_NAMING" "$UNIT_EXISTING" "${UNIT_FILES[@]}" || exit $?
+   ```
+
+`deploy.sh` needs no change: it runs the install on a terminal, so the questions can be answered there.
 
 ## Python programs
 
