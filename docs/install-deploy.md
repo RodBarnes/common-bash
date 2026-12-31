@@ -45,7 +45,7 @@ Copy `setup/install.sh`, `setup/deploy.sh`, `setup/exits.sh` and `setup/manifest
    - add the steps under Python programs below if it installs any;
    - add the steps under Settings and templates below if what it installs depends on the host;
    - change the `show_syntax` text to describe what it installs.
-5. `deploy.sh`: nothing beyond item 2; everything else comes from the manifest.
+5. `deploy.sh`: nothing beyond item 2, unless the install needs settings (see Settings and templates below); everything else comes from the manifest.
 
 ## manifest.sh
 
@@ -116,51 +116,133 @@ readonly -a STAGE_FILES=(
 
 ## Settings and templates
 
-A repository whose installed files depend on the host (e.g. a user name or a directory in a systemd unit) keeps those values in a settings file on the host, and the files that use them as templates in `src/`, with `@KEY@` where a value goes.
+An installer never asks for settings.  How a repository gets the values that differ between hosts depends on what uses them:
 
-In `manifest.sh`, list the settings file in a category with `preserve`, so that an install never changes what was set on the host, and the templates in a category of their own.  In the settings file in `src/`, leave a required setting without a default empty (`KEY=`); the first install asks for it.
+- Only the installed programs use them: put a file with default values in `src/`, in a category with `preserve`.  The first install puts it in place, no later install changes it, and the user edits it there.  Nothing below is needed.
+- The install itself uses them (e.g. a user name or a directory in a systemd unit): the user fills in a copy of the settings file in `src/`, kept outside the clone, and gives it to `setup/install.sh` or `setup/deploy.sh` with `--config <file>`.  The install checks every value before it changes anything, then installs the file over the host's settings.  Without `--config` it uses the settings already on the host.
+
+The rest of this section is for the second case.  The files that use the values are templates in `src/`, with `@KEY@` where a value goes.  The repository's README explains what to fill in.
+
+In `manifest.sh`, add the name the settings file has in the staged copy, a category for the settings file with `replace`, and a category for the templates:
+
+```bash
+readonly STAGED_CONFIG=host.conf  # name in STAGING of the file given to deploy.sh
+
+readonly CONF_DEST=/etc
+readonly CONF_MODE=644
+readonly CONF_NAMING=keep
+readonly CONF_EXISTING=replace
+readonly -a CONF_FILES=(
+  example.conf
+)
+
+readonly UNIT_DEST=/etc/systemd/system
+readonly UNIT_MODE=644
+readonly UNIT_NAMING=keep
+readonly UNIT_EXISTING=replace
+readonly -a UNIT_FILES=(
+  example.service
+)
+```
 
 In `install.sh`:
 
-1. Add `cp`, `hostname` and `mktemp` to `require_commands`, and a working directory with its EXIT trap, as under Python programs below.
-2. Declare the arrays, and a function that checks a value.  `check_setting` here is an example; each repository has its own rules:
+1. Add `cp` and `mktemp` to `require_commands`, and after it a working directory with its EXIT trap, as under Python programs below.
+2. Accept the option: add `config:` to getopt's `--longoptions`, describe `--config <file>` in `show_syntax`, and add this line to the `case`:
 
    ```bash
+       --config)     g_given="$2"; shift 2 ;;
+   ```
+
+3. Before the main part, declare the settings and the functions that check and read them.  `check_setting` here is an example; each repository has its own rules:
+
+   ```bash
+   readonly CONFIG="$CONF_DEST/${CONF_FILES[0]}"
    readonly -a REQUIRED_SETTINGS=(EXAMPLE_USER)
-   declare -rA SETTING_DESCRIPTIONS=(
-     [EXAMPLE_USER]="the user the service runs as"
-   )
    declare -A g_config
+   g_given=""  # the settings file given to this install; empty to use CONFIG
 
    # Check value $2 for setting $1.  Returns E_ARGUMENT if it is not valid.
    check_setting() {
      if [[ "$1" == EXAMPLE_USER ]] && ! id -u "$2" > /dev/null 2>&1; then
-       showx "There is no user '$2'."
+       showx "$1: there is no user '$2'."
+       return "$E_ARGUMENT"
+     fi
+   }
+
+   # Read the settings into g_config from g_given, or from CONFIG if none was
+   # given, and check them, naming every one that is not valid.
+   # Returns E_ARGUMENT if there are no settings or one is not valid, or the
+   # value read_config returns.
+   read_settings() {
+     local key
+     local valid
+
+     if [[ -z "$g_given" && ! -e "$CONFIG" ]]; then
+       showx "There are no settings yet ($CONFIG).  Fill in a copy of $SOURCE/${CONF_FILES[0]} and give it with --config <file>."
+       return "$E_ARGUMENT"
+     fi
+     read_config "${g_given:-$CONFIG}" g_config || return $?
+     valid=true
+     for key in "${REQUIRED_SETTINGS[@]}"; do
+       check_setting "$key" "${g_config[$key]:-}" || valid=false
+     done
+     if [[ "$valid" == false ]]; then
        return "$E_ARGUMENT"
      fi
    }
    ```
 
-3. Install the settings file with its `install_files` line, then read it, ask for what is missing, and check every value, since one may have been edited in the file:
+4. After the working directory is created, and before anything is installed, read the settings and fill in each template.  `deploy.sh` puts the file given to it in the staged copy, where the install finds it:
 
    ```bash
-   read_config "$CONFIG" g_config || exit $?
-   ask_settings "$CONFIG" g_config SETTING_DESCRIPTIONS check_setting "${REQUIRED_SETTINGS[@]}" || exit $?
-   for key in "${REQUIRED_SETTINGS[@]}"; do
-     check_setting "$key" "${g_config[$key]}" || exit $?
-   done
-   ```
-
-4. Fill in each template into the working directory, and install from there:
-
-   ```bash
+   if [[ -z "$g_given" && -f "$g_repo_dir/$STAGED_CONFIG" ]]; then
+     g_given="$g_repo_dir/$STAGED_CONFIG"
+   fi
+   read_settings || exit $?
    for name in "${UNIT_FILES[@]}"; do
      fill_template "$g_source_dir/$name" g_config > "$g_work_dir/$name" || exit $?
    done
+   ```
+
+5. Install the settings file only if one was given, and the filled templates from the working directory.  The settings file is copied there first, since `install_files` installs a file under the name it has:
+
+   ```bash
+   if [[ -n "$g_given" ]]; then
+     if ! cp "$g_given" "$g_work_dir/${CONF_FILES[0]}"; then
+       showx "Unable to copy $g_given."
+       exit "$E_FILE"
+     fi
+     install_files "$g_work_dir" "$CONF_DEST" "$CONF_MODE" "$CONF_NAMING" "$CONF_EXISTING" "${CONF_FILES[@]}" || exit $?
+   fi
    install_files "$g_work_dir" "$UNIT_DEST" "$UNIT_MODE" "$UNIT_NAMING" "$UNIT_EXISTING" "${UNIT_FILES[@]}" || exit $?
    ```
 
-`deploy.sh` needs no change: it runs the install on a terminal, so the questions can be answered there.
+In `deploy.sh`:
+
+1. Accept the option as in `install.sh`, with `g_config=""` declared beside `g_tmp` and this line in the `case`:
+
+   ```bash
+       --config)     g_config="$2"; shift 2 ;;
+   ```
+
+2. After the check that a target was given, accept the option for one target only:
+
+   ```bash
+   if [[ -n "$g_config" ]] && (( $# > 1 )); then
+     showx "--config is for one target, since the settings differ between hosts."
+     exit "$E_ARGUMENT"
+   fi
+   ```
+
+3. Between `stage_files` and `deploy_targets`, add the file to the staged copy:
+
+   ```bash
+   if [[ -n "$g_config" ]] && ! cp "$g_config" "$g_tmp/$STAGING/$STAGED_CONFIG"; then
+     showx "Unable to read $g_config."
+     exit "$E_FILE"
+   fi
+   ```
 
 ## Python programs
 

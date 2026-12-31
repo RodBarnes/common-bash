@@ -63,11 +63,11 @@ A function that fails prints a message to stderr and returns one of the values b
 | 107 | `E_COMMON_LOG` | log.sh | The log file can't be created |
 | 108 | `E_COMMON_PACKAGE` | installation.sh | A required package is not installed, or is too old; install or upgrade it |
 | 109 | `E_COMMON_SOURCE` | installation.sh | A file to install is missing from the source directory, is a Python program without exactly one `import sys` line, or is a template with a placeholder that has no value |
-| 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, a program's copy or a settings file can't be written, or systemd can't be reloaded |
+| 110 | `E_COMMON_INSTALL` | installation.sh | A directory or file can't be installed, a program's copy can't be written, or systemd can't be reloaded |
 | 111 | `E_COMMON_STAGE` | deployment.sh | The files to deploy can't be staged on this host |
 | 112 | `E_COMMON_DEPLOY` | deployment.sh | The deployment failed on one or more targets |
 | 113 | `E_COMMON_ARGUMENT` | installation.sh | A function was given a bad argument (e.g. not `keep`, `strip` or `hyphen`); correct the caller |
-| 114 | `E_COMMON_SETTINGS` | installation.sh | A settings file can't be read, has a line that is not `KEY=value`, or has no value for a required setting; correct the file |
+| 114 | `E_COMMON_SETTINGS` | installation.sh | A settings file can't be read or has a line that is not `KEY=value`; correct the file |
 
 115-119 are unassigned.  Modules in consumer repos may use 10-59 for their own values but should avoid 100+.
 
@@ -156,7 +156,7 @@ Functions for a repository's installer (`setup/install.sh`).  Loads `display.sh`
 
 `make_dirs`, `install_files` and `reload_systemd` must be run as root; the caller checks that once, with `require_root`.
 
-Requires `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packages`; `grep` and `sed` for `prepare_python_programs`; `cp`, `mv` and `rm` for `write_setting`; `hostname` for `ask_settings`; and `systemctl` for `reload_systemd`.  The caller checks for the ones it needs with `require_commands`.
+Requires `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packages`; `grep` and `sed` for `prepare_python_programs`; and `systemctl` for `reload_systemd`.  The caller checks for the ones it needs with `require_commands`.
 
 - `check_packages <package>...`: checks that each package is installed, naming every missing one.  A package removed with its configuration files left behind (dpkg status `config-files`) counts as missing.  It never installs.
   - `<package>...`: the package names.
@@ -187,18 +187,6 @@ Requires `install`, `mv`, `rm`, `cmp` and `stat`; `dpkg-query` for `check_packag
   - `<file>`: the settings file.
   - `<config>`: the name of an associative array declared by the caller (`declare -A`); each setting read is put in it, under its key.
   - Returns `E_COMMON_SETTINGS`.
-- `write_setting <file> <key> <value>`: sets one setting in a settings file, adding it if it is not there.  The other lines, the owner and the mode are kept.
-  - `<file>`: an existing settings file.
-  - `<key>`: the setting's name: capital letters, digits and `_`.
-  - `<value>`: the value, without quotes around it; it must not contain a double quote.
-  - Returns `E_COMMON_SETTINGS` or `E_COMMON_INSTALL`.
-- `ask_settings <file> <config> <descriptions> <check> <key>...`: asks for each setting that is empty, saves the answer in the file and puts it in the array.
-  - `<file>`: the settings file, already read with `read_config`.
-  - `<config>`: the name of the array filled by `read_config`.
-  - `<descriptions>`: the name of an associative array with, under each key, what the setting is, for the prompt.
-  - `<check>`: the name of a function of the caller.  It is called with a key and an answer, and must print the reason and return non-zero if the answer is not valid; the setting is then asked for again.  It must refuse a value with a double quote.
-  - `<key>...`: the required settings.
-  - Returns `E_COMMON_SETTINGS` (also for an empty answer) or `E_COMMON_INSTALL`.
 - `fill_template <template> <values>`: prints the template with each `@KEY@` replaced by its value.
   - `<template>`: the file; a placeholder is a key between two `@`, in capital letters and `_` only.
   - `<values>`: the name of an associative array with the value for each key.

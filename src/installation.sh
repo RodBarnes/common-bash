@@ -5,7 +5,7 @@
 
 # Functions used by a repository's setup/install.sh to install its files on a host.
 
-COMMON_INSTALLATION_VERSION="20261228141720"
+COMMON_INSTALLATION_VERSION="20261230222506"
 
 # shellcheck source=display.sh
 source "$(dirname "${BASH_SOURCE[0]}")/display.sh" || return $?
@@ -17,13 +17,12 @@ E_COMMON_SOURCE=109    # A file to install is missing from the source
                        # "import sys" line, or is a template with a placeholder
                        # that has no value; check the repository
 E_COMMON_INSTALL=110   # A directory or file can't be installed, a program's
-                       # copy or a settings file can't be written, or systemd
-                       # can't be reloaded; see the message before it
+                       # copy can't be written, or systemd can't be reloaded;
+                       # see the message before it
 E_COMMON_ARGUMENT=113  # A function was given a bad argument (e.g. not keep,
                        # strip or hyphen); correct the caller
-E_COMMON_SETTINGS=114  # A settings file can't be read, has a line that is not
-                       # KEY=value, or has no value for a required setting;
-                       # correct the file
+E_COMMON_SETTINGS=114  # A settings file can't be read or has a line that is
+                       # not KEY=value; correct the file
 
 # Return E_COMMON_PACKAGE if any of the named packages is not installed;
 # names every missing one.  A package removed with its configuration files
@@ -192,8 +191,8 @@ install_files() {
 
 # Read the settings file $1 into the associative array named $2, as KEY ->
 # value.  A line is KEY=value, with double quotes around a value that has
-# spaces; blank lines and lines starting with # are skipped.  With
-# write_setting, the only code that knows this format.
+# spaces; blank lines and lines starting with # are skipped.  The
+# only code that knows this format.
 # Returns E_COMMON_SETTINGS if the file can't be read or a line is not in the
 # format.
 read_config() {
@@ -231,90 +230,6 @@ read_config() {
     fi
     config_ref["$key"]="$value"
   done < "$file"
-}
-
-# Set every KEY= line for key $2 in the settings file $1 to value $3, or add
-# one at the end; the other lines, the owner and the mode are kept.  $3 must
-# not contain a double quote, which the format can't hold.  The file is written
-# beside its place as <name>.new and then renamed.
-# Returns E_COMMON_SETTINGS if the file can't be read, or E_COMMON_INSTALL if
-# it can't be written.
-write_setting() {
-  local file
-  local key
-  local value
-  local line
-  local text
-  local found
-
-  file="$1"
-  key="$2"
-  value="$3"
-  if [[ "$value" =~ [[:space:]] ]]; then
-    value="\"$value\""
-  fi
-  if [[ ! -r "$file" ]]; then
-    showx "Unable to read $file."
-    return "$E_COMMON_SETTINGS"
-  fi
-  text=""
-  found=false
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    if [[ "$line" =~ ^[[:space:]]*${key}= ]]; then
-      line="$key=$value"
-      found=true
-    fi
-    text+="$line"$'\n'
-  done < "$file"
-  if [[ "$found" == false ]]; then
-    text+="$key=$value"$'\n'
-  fi
-  # The copy gives the new file the owner and mode of the old one
-  if ! cp -p "$file" "$file.new" \
-      || ! printf '%s' "$text" > "$file.new" \
-      || ! mv -fT "$file.new" "$file"; then
-    rm -f "$file.new"
-    showx "Unable to write $file."
-    return "$E_COMMON_INSTALL"
-  fi
-}
-
-# Ask for each setting named after $4 that is empty in the associative array
-# named $2, save the answer in the settings file $1 and put it in the array.
-# The associative array named $3 has KEY -> what the setting is, for the
-# prompt.  Function $4 is called with a key and an answer; it prints why and
-# fails if the answer is not valid, and the setting is then asked for again.
-# Returns E_COMMON_SETTINGS if an answer is empty or can't be read, or the
-# value write_setting returns.
-ask_settings() {
-  local file
-  local -n settings_ref="$2"
-  local -n descriptions_ref="$3"
-  local check
-  local key
-  local answer
-
-  file="$1"
-  check="$4"
-  shift 4
-  for key in "$@"; do
-    if [[ -n "${settings_ref[$key]:-}" ]]; then
-      continue
-    fi
-    while true; do
-      answer=""
-      if ! readx "On $(hostname), $key (${descriptions_ref[$key]}): " answer || [[ -z "$answer" ]]; then
-        showx "$key is not set in $file."
-        return "$E_COMMON_SETTINGS"
-      fi
-      if "$check" "$key" "$answer"; then
-        break
-      fi
-    done
-    write_setting "$file" "$key" "$answer" || return $?
-    settings_ref["$key"]="$answer"
-    echo "Saved $key in $file"
-  done
 }
 
 # Print the template $1 with each @KEY@ replaced by the value of KEY in the

@@ -75,7 +75,7 @@ The setup scripts are a context of their own, with their values in `setup/exits.
 
 Two are for repositories with Python programs. `check_python` checks that the interpreter runs and is not too old. `prepare_python_programs` makes the copies that are installed: a program in the clone finds its libraries beside it, but an installed one doesn't, so its copy gets a line that adds the library directory to `sys.path`. The copies are written to a temporary directory of the caller, and `install_files` installs them from there. It compares the copy, not the source, with the installed program, so an unchanged program is still left alone.
 
-Four are for repositories whose installed files depend on the host. `read_config` and `write_setting` are the only code that knows the format of a settings file. `ask_settings` asks for the required settings that are empty and saves the answers, so a later install asks nothing; what a valid answer is differs in each repository, so the caller passes a function that decides. `fill_template` puts the values into a template, and fails if a placeholder is left, so that a half-filled file is not installed. These functions take the names of the caller's arrays, since bash can't pass an array as a value.
+Two are for repositories whose installed files depend on the host. `read_config` reads a settings file, and is the only code that knows its format. `fill_template` puts the values into a template, and fails if a placeholder is left, so that a half-filled file is not installed. Both take the name of the caller's array, since bash can't pass an array as a value. Where the settings come from, and what a valid value is, differ in each repository and are left to its installer.
 
 Nothing is removed: a library that is no longer in the manifest stays on the host.
 
@@ -192,8 +192,18 @@ A program loads the libraries from `/usr/local/lib/common-bash`. This repository
 
 ### 2026-12-28: Share the functions for host settings and templates
 
+**Superseded in part** by 2026-12-30, Take host settings from a file, not from questions: `write_setting` and `ask_settings` are removed.
+
 **Context:** An installer that asks for a host's settings, keeps them in a file in `/etc` and fills templates from them was written for one repository. A second repository needs the same work. The alternative was a copy of the functions there.
 
 **Decision:** Put `read_config`, `write_setting`, `ask_settings` and `fill_template` in `installation.sh`. The caller passes its arrays by name and its own function for checking a value. One value, `E_COMMON_SETTINGS`, covers every problem that is fixed by correcting the settings file.
 
 **Consequences:** The format of a settings file is the same in every repository that uses them, and is known in one place. Given up: a value that contains a double quote, which the format can't hold, and separate return values for a file that can't be read and one with a bad line.
+
+### 2026-12-30: Take host settings from a file, not from questions
+
+**Context:** `ask_settings` asked for each missing setting during an install, and `write_setting` saved the answers. The values had to be known at that moment and typed one by one, on every new host. The repositories that install from settings now take them from a file the user has filled in, and nothing used the two functions any more.
+
+**Decision:** An installer never asks for settings. When the install itself needs values, the user gives a file with `--config`, which is checked and then installed over the host's settings. Remove `ask_settings` and `write_setting`; keep `read_config` and `fill_template`. The option is handled in each repository's own scripts, as the other options are.
+
+**Consequences:** The settings of a host can be prepared, reviewed and kept outside it, and an install or a deploy runs the same way every time. Given up: a first install without a prepared file, and changing a single setting from a script.
